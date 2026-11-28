@@ -53,3 +53,22 @@ For SPA route refreshes, add a Cloudflare Pages `_redirects` rule:
 ## Important production note
 
 This starter stores demo content and session state in browser storage. It is suitable for a UI prototype, not as a shared database-backed system. Before public use, replace browser storage and demo authentication with Cloudflare D1/KV plus secure server-side authentication and Cloudflare Pages Functions or Workers.
+
+## Dynamic content with Cloudflare D1
+
+1. Create a D1 database:
+   ```powershell
+   npx.cmd wrangler d1 create mswdo-carmen
+   ```
+2. Add the returned binding to `wrangler.toml`:
+   ```toml
+   [[d1_databases]]
+   binding = "DB"
+   database_name = "mswdo-carmen"
+   database_id = "YOUR_DATABASE_ID"
+   ```
+3. Apply the schema:
+   ```powershell
+   npx.cmd wrangler d1 execute mswdo-carmen --file=schema.sql --remote
+   ```
+4. Redeploy through Cloudflare Pages. The admin dashboard will save content to `/api/content`; public pages load the same stored content.

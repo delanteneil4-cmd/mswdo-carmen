@@ -1,10 +1,10 @@
-import { FormEvent, useEffect, useState } from 'react'
-import { CalendarDays, ChevronRight, HeartHandshake, Menu, ShieldCheck, X } from 'lucide-react'
+import { FormEvent, useEffect, useRef, useState } from 'react'
+import { CalendarDays, ChevronRight, Eye, EyeOff, HeartHandshake, ShieldCheck, X } from 'lucide-react'
 
 type Page = 'home'|'services'|'announcements'|'about'
 type Sector = 'Youth'|'Women'|'Senior Citizens'|'Persons with Disability'|'Solo Parent'|'ERPat'|'Family & Community'
 type Item = { id:string; title:string; summary:string; sector?:Sector; date?:string }
-type Store = { hero:string; intro:string; about:string; services:Item[]; announcements:Item[] }
+type Store = { hero:string; intro:string; about:string; services:Item[]; announcements:Item[]; theme?:string; coverPhoto?:string }
 
 const EXTERNAL_URL='https://carmencebumswdo.com'
 const ADMIN_RECOVERY_EMAIL='mswdo.carmencebu5@gmail.com'
@@ -44,35 +44,68 @@ export default function App(){
   const [application,setApplication]=useState<Item|null>(null)
   const [creatingService,setCreatingService]=useState(false)
   const [creatingAnnouncement,setCreatingAnnouncement]=useState(false)
+  const [syncStatus,setSyncStatus]=useState<'Local'|'Syncing'|'Published'|'Offline'>('Local')
+  const remoteLoaded=useRef(false)
 
-  useEffect(()=>{localStorage.setItem('mswdo-store',JSON.stringify(store))},[store])
   useEffect(()=>{const h=()=>setPage((location.hash.slice(1)||'home') as Page);window.addEventListener('hashchange',h);return()=>window.removeEventListener('hashchange',h)},[])
   const navigate=(p:Page)=>{location.hash=p;setPage(p);setMobile(false);window.scrollTo({top:0,behavior:'smooth'})}
 
   const openCreate=(kind:'services'|'announcements')=>{kind==='services'?setCreatingService(true):setCreatingAnnouncement(true)}
 
+  useEffect(()=>{
+    let active=true
+    fetch('/api/content',{cache:'no-store'})
+      .then(r=>r.ok?r.json():null)
+      .then(data=>{
+        if(!active)return
+        if(data&&(data.hero||data.services||data.announcements||data.about)){setStore({...initialStore,...data});setSyncStatus('Published')}
+        else setSyncStatus('Offline')
+        remoteLoaded.current=true
+      })
+      .catch(()=>{if(active){setSyncStatus('Offline');remoteLoaded.current=true}})
+    return()=>{active=false}
+  },[])
+
+  useEffect(()=>{
+    if(!remoteLoaded.current)return
+    localStorage.setItem('mswdo-store',JSON.stringify(store))
+    const timer=window.setTimeout(async()=>{
+      setSyncStatus('Syncing')
+      try{
+        const response=await fetch('/api/content',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify(store)})
+        setSyncStatus(response.ok?'Published':'Offline')
+      }catch{setSyncStatus('Offline')}
+    },700)
+    return()=>window.clearTimeout(timer)
+  },[store])
+
+  useEffect(()=>{
+    const theme=localStorage.getItem('mswdo-theme')
+    if(theme)document.documentElement.dataset.theme=theme
+    const cover=localStorage.getItem('mswdo-cover-photo')
+    if(cover)document.documentElement.style.setProperty('--cover-photo',`url(${cover})`)
+  },[])
+
   return <div className="app">
-    <header className={admin && (page as string)==='admin'?'admin-session':''}>
+    {!(admin && (page as string)==='admin')&&<header>
       <button className="brand" onClick={()=>navigate('home')} aria-label="Go to homepage">
         <div className="seal"><img src="/carmen-lgu-logo.png" alt="Municipality of Carmen LGU logo" /></div>
         <div><strong>MSWDO</strong><span>Municipality of Carmen, Cebu</span></div>
       </button>
-      <nav className={mobile?'open':''} aria-label="Main navigation">
+      <nav aria-label="Main navigation">
         {(['home','services','announcements','about'] as Page[]).map(p=><button key={p} className={page===p?'active':''} onClick={()=>navigate(p)}>{p==='announcements'?'Announcement':p[0].toUpperCase()+p.slice(1)}</button>)}
       </nav>
       {!admin&&<button className="admin-link" onClick={()=>setLoginOpen(true)}>Admin Login</button>}
-      <button className="menu" onClick={()=>setMobile(!mobile)} aria-label="Toggle menu"><Menu/></button>
-    </header>
-
+    </header>}
     <main>
       {page==='home'&&<Home store={store} navigate={navigate} openApplication={setApplication}/>} 
       {page==='services'&&<Services services={store.services} openApplication={setApplication}/>} 
       {page==='announcements'&&<Announcements items={store.announcements} openApplication={setApplication}/>} 
       {page==='about'&&<About store={store}/>} 
-      {(page as string)==='admin'&&admin&&<Admin store={store} setStore={setStore} logout={()=>{sessionStorage.removeItem('mswdo-admin');setAdmin(false);navigate('home')}}/>}
+      {(page as string)==='admin'&&admin&&<Admin store={store} setStore={setStore} syncStatus={syncStatus} logout={()=>{sessionStorage.removeItem('mswdo-admin');setAdmin(false);navigate('home')}}/>}
     </main>
 
-    <footer><div><strong>MSWDO Carmen, Cebu</strong><p>Municipal Compound, Carmen, Cebu</p></div><p>© 2026 Municipal Social Welfare and Development Office</p></footer>
+    {!(admin && (page as string)==='admin')&&<footer><div><strong>MSWDO Carmen, Cebu</strong><p>Municipal Compound, Carmen, Cebu</p></div><p>© 2026 Municipal Social Welfare and Development Office</p></footer>}
     {loginOpen&&<Login onClose={()=>setLoginOpen(false)} onSuccess={()=>{sessionStorage.setItem('mswdo-admin','true');setAdmin(true);setLoginOpen(false);navigate('admin' as Page)}}/>}
     {application&&<ApplicationModal item={application} onClose={()=>setApplication(null)}/>} 
     {creatingService&&<CreateItemModal kind="services" onClose={()=>setCreatingService(false)} onCreate={item=>{setStore(s=>({...s,services:[item,...s.services]}));setCreatingService(false)}}/>}
@@ -105,6 +138,7 @@ function Login({onClose,onSuccess}:{onClose:()=>void;onSuccess:()=>void}){
   const [recoveryStep,setRecoveryStep]=useState<'email'|'code'|'password'>('email')
   const [recoveryCode,setRecoveryCode]=useState('')
   const [enteredCode,setEnteredCode]=useState('')
+  const [passwordVisible,setPasswordVisible]=useState(false)
 
   const submit=(e:FormEvent)=>{
     e.preventDefault()
@@ -146,7 +180,7 @@ function Login({onClose,onSuccess}:{onClose:()=>void;onSuccess:()=>void}){
 
     {!recovering&&<><p>Access the content management dashboard.</p><form onSubmit={submit}>
       <label>Username<input name="username" required autoComplete="username"/></label>
-      <label>Password<input name="password" type="password" required autoComplete="current-password"/></label>
+      <label>Password<div className="password-field"><input name="password" type={passwordVisible?'text':'password'} required autoComplete="current-password"/><button type="button" className="password-toggle" onClick={()=>setPasswordVisible(v=>!v)} aria-label={passwordVisible?'Hide password':'Show password'}>{passwordVisible?<EyeOff size={18}/>:<Eye size={18}/>}</button></div></label>
       {error&&<small className={error.startsWith('Password updated')?'success':'error'}>{error}</small>}
       <button className="primary full" type="submit">Sign in</button>
     </form><button className="forgot-button" onClick={()=>{setRecovering(true);setError('')}}>Forgot password?</button></>}
@@ -169,8 +203,8 @@ function Login({onClose,onSuccess}:{onClose:()=>void;onSuccess:()=>void}){
   </div></div>
 }
 
-function Admin({store,setStore,logout}:{store:Store;setStore:(s:Store)=>void;logout:()=>void}){
-  const [tab,setTab]=useState<'home'|'services'|'announcements'|'about'>('home')
+function Admin({store,setStore,syncStatus,logout}:{store:Store;setStore:(s:Store)=>void;syncStatus:'Local'|'Syncing'|'Published'|'Offline';logout:()=>void}){
+  const [tab,setTab]=useState<'home'|'services'|'announcements'|'about'|'profile'>('home')
   const [createKind,setCreateKind]=useState<'services'|'announcements'|null>(null)
   const update=(patch:Partial<Store>)=>setStore({...store,...patch})
   const remove=(kind:'services'|'announcements',id:string)=>{if(confirm('Delete this item?'))update({[kind]:store[kind].filter(i=>i.id!==id)})}
@@ -183,16 +217,24 @@ function Admin({store,setStore,logout}:{store:Store;setStore:(s:Store)=>void;log
         <button className={tab==='services'?'active':''} onClick={()=>setTab('services')}>Services</button>
         <button className={tab==='announcements'?'active':''} onClick={()=>setTab('announcements')}>Announcements</button>
         <button className={tab==='about'?'active':''} onClick={()=>setTab('about')}>About</button>
+        <button className={tab==='profile'?'active':''} onClick={()=>setTab('profile')}>Profile</button>
         <button className="logout" onClick={logout}>Log out</button>
       </aside>
       <div className="admin-content">
-        <h1>Manage {tab==='announcements'?'Announcements':tab[0].toUpperCase()+tab.slice(1)}</h1>
+        <h1>{tab==='profile'?'Administrator Profile':`Manage ${tab==='announcements'?'Announcements':tab[0].toUpperCase()+tab.slice(1)}`} <span className="sync-status">● {syncStatus}</span></h1>
         {tab==='home'&&<div className="form-grid"><label>Homepage headline<textarea value={store.hero} onChange={e=>update({hero:e.target.value})}/></label><label>Homepage introduction<textarea value={store.intro} onChange={e=>update({intro:e.target.value})}/></label></div>}
         {tab==='about'&&<label className="form-grid">About page description<textarea value={store.about} onChange={e=>update({about:e.target.value})}/></label>}
         {(tab==='services'||tab==='announcements')&&<>
           <button className="primary" onClick={()=>setCreateKind(tab)}>+ Create {tab==='services'?'Service':'Announcement'}</button>
           <div className="admin-list">{store[tab].map(i=><article key={i.id}><div><h3>{i.title}</h3><p>{i.summary}</p><span className="sector">{i.sector}</span></div><button onClick={()=>remove(tab,i.id)} className="delete">Delete</button></article>)}</div>
         </>}
+        {tab==='profile'&&<div className="profile-settings">
+          <section><h2>Administrator Password</h2><ProfilePassword/></section>
+          <section><h2>System Color Theme</h2><div className="theme-options">
+            {(['blue','navy','sky','teal','slate','royal'] as const).map(theme=><button key={theme} type="button" onClick={()=>{document.documentElement.dataset.theme=theme;localStorage.setItem('mswdo-theme',theme);update({theme})}}><span className={`theme-swatch ${theme}`}></span>{theme[0].toUpperCase()+theme.slice(1)}</button>)}
+          </div></section>
+          <section><h2>Homepage Cover Photo</h2><label className="upload-area"><span>Choose a cover photo</span><input type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>{const file=e.target.files?.[0];if(!file)return;if(file.size>5*1024*1024){alert('Please choose an image smaller than 5 MB.');return}const reader=new FileReader();reader.onload=()=>{const cover=String(reader.result);localStorage.setItem('mswdo-cover-photo',cover);document.documentElement.style.setProperty('--cover-photo',`url(${cover})`);update({coverPhoto:cover})};reader.readAsDataURL(file)}} /></label>{store.coverPhoto&&<div className="cover-preview"><img src={store.coverPhoto} alt="Homepage cover preview"/><button type="button" className="delete" onClick={()=>{localStorage.removeItem('mswdo-cover-photo');document.documentElement.style.removeProperty('--cover-photo');update({coverPhoto:''})}}>Remove Cover</button></div>}</section>
+        </div>}
       </div>
     </section>
     {createKind&&<CreateItemModal kind={createKind} onClose={()=>setCreateKind(null)} onCreate={item=>{update({[createKind]:[item,...store[createKind]]});setCreateKind(null)}}/>}
@@ -223,4 +265,22 @@ function CreateItemModal({kind,onClose,onCreate}:{kind:'services'|'announcements
       <div className="modal-actions"><button className="secondary" type="button" onClick={onClose}>Cancel</button><button className="primary" type="submit">Publish {kind==='services'?'Service':'Announcement'}</button></div>
     </form>
   </div></div>
+}
+
+function ProfilePassword(){
+  const [visible,setVisible]=useState(false)
+  const [message,setMessage]=useState('')
+  const submit=(e:FormEvent<HTMLFormElement>)=>{
+    e.preventDefault()
+    const form=e.currentTarget
+    const f=new FormData(form)
+    const password=String(f.get('password')||'')
+    const confirm=String(f.get('confirm')||'')
+    if(password.length<8){setMessage('Password must be at least 8 characters.');return}
+    if(password!==confirm){setMessage('Passwords do not match.');return}
+    const account=JSON.parse(localStorage.getItem('mswdo-admin-account')||'{"username":"admin","email":"'+ADMIN_RECOVERY_EMAIL+'"}')
+    localStorage.setItem('mswdo-admin-account',JSON.stringify({...account,password}))
+    form.reset();setMessage('Password updated successfully.')
+  }
+  return <form className="password-update-form" onSubmit={submit}><label>New password<div className="password-field"><input name="password" type={visible?'text':'password'} minLength={8} required/><button type="button" className="password-toggle" onClick={()=>setVisible(v=>!v)} aria-label={visible?'Hide password':'Show password'}>{visible?<EyeOff size={18}/>:<Eye size={18}/>}</button></div></label><label>Confirm password<div className="password-field"><input name="confirm" type={visible?'text':'password'} minLength={8} required/><button type="button" className="password-toggle" onClick={()=>setVisible(v=>!v)} aria-label={visible?'Hide password':'Show password'}>{visible?<EyeOff size={18}/>:<Eye size={18}/>}</button></div></label>{message&&<small className={message.includes('successfully')?'success':'error'}>{message}</small>}<button className="primary" type="submit">Update Password</button></form>
 }
