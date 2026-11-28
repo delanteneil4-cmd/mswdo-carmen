@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 220" role="img" aria-label="Municipality of Carmen, Cebu seal">
+  <circle cx="110" cy="110" r="105" fill="#fff" stroke="#111" stroke-width="5"/>
+  <circle cx="110" cy="110" r="91" fill="#ffd800" stroke="#111" stroke-width="5"/>
+  <path d="M40 72 Q65 58 82 78 Q110 101 138 78 Q155 58 180 72 Q170 48 181 43 Q143 38 110 66 Q77 38 39 43 Q50 48 40 72Z" fill="#fff" stroke="#111" stroke-width="5"/>
+  <circle cx="110" cy="110" r="31" fill="#fff" stroke="#111" stroke-width="5"/><circle cx="110" cy="110" r="17" fill="#ffd800" stroke="#111" stroke-width="4"/>
+  <path d="M110 97v26M97 110h26M101 101l18 18M119 101l-18 18" stroke="#111" stroke-width="5"/>
+  <path d="M43 112h67v64H43z" fill="#1558b5" stroke="#111" stroke-width="4"/><path d="M110 112h67v64h-67z" fill="#d32929" stroke="#111" stroke-width="4"/>
+  <path d="M52 150h49v25H52z" fill="#1558b5"/><path d="M50 171q18-11 35 0t28 0" fill="#fff" stroke="#fff" stroke-width="3"/>
+  <path d="M62 126l17-16 17 16M79 110v22M65 119h29" fill="#fff" stroke="#fff" stroke-width="3"/>
+  <path d="M124 155v-25h38v25z" fill="#fff" stroke="#111" stroke-width="3"/><path d="M128 130l6-22 6 22M145 130l6-22 6 22" fill="#fff" stroke="#111" stroke-width="3"/>
+  <circle cx="142" cy="122" r="12" fill="#27a43a"/><path d="M142 122v34M142 145l-12 10M142 145l12 10" stroke="#27a43a" stroke-width="5"/>
+  <path d="M43 188Q72 178 110 188t67 0" fill="none" stroke="#16a64a" stroke-width="12"/>
+  <text x="110" y="28" text-anchor="middle" font-family="Georgia,serif" font-size="14" font-weight="bold" fill="#111">MUNICIPALITY OF CARMEN</text>
+  <text x="110" y="209" text-anchor="middle" font-family="Georgia,serif" font-size="13" font-weight="bold" fill="#111">PROVINCE OF CEBU</text>
+</svg>

@@ -1,0 +1,226 @@
+import { FormEvent, useEffect, useState } from 'react'
+import { CalendarDays, ChevronRight, HeartHandshake, Menu, ShieldCheck, X } from 'lucide-react'
+
+type Page = 'home'|'services'|'announcements'|'about'
+type Sector = 'Youth'|'Women'|'Senior Citizens'|'Persons with Disability'|'Solo Parent'|'ERPat'|'Family & Community'
+type Item = { id:string; title:string; summary:string; sector?:Sector; date?:string }
+type Store = { hero:string; intro:string; about:string; services:Item[]; announcements:Item[] }
+
+const EXTERNAL_URL='https://carmencebumswdo.com'
+const ADMIN_RECOVERY_EMAIL='mswdo.carmencebu5@gmail.com'
+const initialStore:Store={
+  hero:'Supporting Lives. Building a Caring Community.',
+  intro:'The Municipal Social Welfare and Development Office of Carmen, Cebu provides inclusive, responsive, and people-centered social services.',
+  about:'The MSWDO of the Municipality of Carmen, Cebu is committed to protecting vulnerable sectors and strengthening families through programs, referrals, and community partnerships.',
+  services:[
+    {id:'1',title:'Assistance to Individuals in Crisis',summary:'Emergency support and referrals for qualified residents facing crisis situations.',sector:'Family & Community'},
+    {id:'2',title:'Senior Citizens Welfare',summary:'Benefits, welfare activities, and support services for senior residents.',sector:'Senior Citizens'},
+    {id:'3',title:'Youth Development and Protection',summary:'Leadership development, youth welfare, protection, and community opportunities for young residents.',sector:'Youth'},
+    {id:'4',title:'Persons with Disability Program',summary:'Social inclusion, assistance, and referral services for persons with disabilities.',sector:'Persons with Disability'},
+  ],
+  announcements:[
+    {id:'1',title:'PAMANA Senior Citizen Month Activity',summary:'Registration and program details are now available for qualified senior citizens.',sector:'Senior Citizens',date:'2026-11-20'},
+    {id:'2',title:'Community Family Day',summary:'Join our upcoming family strengthening and wellness activity.',sector:'Family & Community',date:'2026-11-28'},
+  ]
+}
+
+function loadStore(){
+  try{
+    const stored=JSON.parse(localStorage.getItem('mswdo-store')||'') as Store
+    return {
+      ...stored,
+      services:stored.services.map(s=>({...s,sector:(s.sector as unknown as string)==='Children'?'Youth':s.sector})),
+      announcements:stored.announcements.map(a=>({...a,sector:(a.sector as unknown as string)==='Children'?'Youth':a.sector}))
+    }
+  }catch{return initialStore}
+}
+
+export default function App(){
+  const [page,setPage]=useState<Page>((location.hash.slice(1)||'home') as Page)
+  const [store,setStore]=useState<Store>(loadStore)
+  const [admin,setAdmin]=useState(sessionStorage.getItem('mswdo-admin')==='true')
+  const [loginOpen,setLoginOpen]=useState(false)
+  const [mobile,setMobile]=useState(false)
+  const [application,setApplication]=useState<Item|null>(null)
+  const [creatingService,setCreatingService]=useState(false)
+  const [creatingAnnouncement,setCreatingAnnouncement]=useState(false)
+
+  useEffect(()=>{localStorage.setItem('mswdo-store',JSON.stringify(store))},[store])
+  useEffect(()=>{const h=()=>setPage((location.hash.slice(1)||'home') as Page);window.addEventListener('hashchange',h);return()=>window.removeEventListener('hashchange',h)},[])
+  const navigate=(p:Page)=>{location.hash=p;setPage(p);setMobile(false);window.scrollTo({top:0,behavior:'smooth'})}
+
+  const openCreate=(kind:'services'|'announcements')=>{kind==='services'?setCreatingService(true):setCreatingAnnouncement(true)}
+
+  return <div className="app">
+    <header className={admin && (page as string)==='admin'?'admin-session':''}>
+      <button className="brand" onClick={()=>navigate('home')} aria-label="Go to homepage">
+        <div className="seal"><img src="/carmen-lgu-logo.png" alt="Municipality of Carmen LGU logo" /></div>
+        <div><strong>MSWDO</strong><span>Municipality of Carmen, Cebu</span></div>
+      </button>
+      <nav className={mobile?'open':''} aria-label="Main navigation">
+        {(['home','services','announcements','about'] as Page[]).map(p=><button key={p} className={page===p?'active':''} onClick={()=>navigate(p)}>{p==='announcements'?'Announcement':p[0].toUpperCase()+p.slice(1)}</button>)}
+      </nav>
+      {!admin&&<button className="admin-link" onClick={()=>setLoginOpen(true)}>Admin Login</button>}
+      <button className="menu" onClick={()=>setMobile(!mobile)} aria-label="Toggle menu"><Menu/></button>
+    </header>
+
+    <main>
+      {page==='home'&&<Home store={store} navigate={navigate} openApplication={setApplication}/>} 
+      {page==='services'&&<Services services={store.services} openApplication={setApplication}/>} 
+      {page==='announcements'&&<Announcements items={store.announcements} openApplication={setApplication}/>} 
+      {page==='about'&&<About store={store}/>} 
+      {(page as string)==='admin'&&admin&&<Admin store={store} setStore={setStore} logout={()=>{sessionStorage.removeItem('mswdo-admin');setAdmin(false);navigate('home')}}/>}
+    </main>
+
+    <footer><div><strong>MSWDO Carmen, Cebu</strong><p>Municipal Compound, Carmen, Cebu</p></div><p>© 2026 Municipal Social Welfare and Development Office</p></footer>
+    {loginOpen&&<Login onClose={()=>setLoginOpen(false)} onSuccess={()=>{sessionStorage.setItem('mswdo-admin','true');setAdmin(true);setLoginOpen(false);navigate('admin' as Page)}}/>}
+    {application&&<ApplicationModal item={application} onClose={()=>setApplication(null)}/>} 
+    {creatingService&&<CreateItemModal kind="services" onClose={()=>setCreatingService(false)} onCreate={item=>{setStore(s=>({...s,services:[item,...s.services]}));setCreatingService(false)}}/>}
+    {creatingAnnouncement&&<CreateItemModal kind="announcements" onClose={()=>setCreatingAnnouncement(false)} onCreate={item=>{setStore(s=>({...s,announcements:[item,...s.announcements]}));setCreatingAnnouncement(false)}}/>}
+  </div>
+}
+
+function Home({store,navigate,openApplication}:{store:Store;navigate:(p:Page)=>void;openApplication:(i:Item)=>void}){
+  return <>
+    <section className="hero"><div><span className="eyebrow">Municipal Social Welfare & Development Office</span><h1>{store.hero}</h1><p>{store.intro}</p><div className="hero-actions"><button className="primary" onClick={()=>navigate('services')}>Explore Services <ChevronRight size={18}/></button><button className="secondary" onClick={()=>navigate('announcements')}>View Updates</button></div></div></section>
+    <section className="quick-stats" aria-label="MSWDO highlights"><article><strong>4+</strong><span>Priority Sectors</span></article><article><strong>24/7</strong><span>Public Information Access</span></article><article><strong>1</strong><span>Trusted Application Portal</span></article><article><strong>100%</strong><span>Community Focused</span></article></section>
+    <section className="section"><div className="section-head"><div><span>WHAT WE OFFER</span><h2>Services for Every Sector</h2></div><button className="text-button" onClick={()=>navigate('services')}>View all services →</button></div><div className="cards">{store.services.slice(0,3).map(s=><article className="card" key={s.id}><div className="card-icon"><HeartHandshake/></div><span className="sector">{s.sector}</span><h3>{s.title}</h3><p>{s.summary}</p><button onClick={()=>openApplication(s)}>Apply / Inquire <ChevronRight size={16}/></button></article>)}</div></section>
+    <section className="notice-band"><div><CalendarDays/><div><span>LATEST UPDATE</span><h3>{store.announcements[0]?.title||'No new announcements'}</h3></div></div><button className="secondary light" onClick={()=>navigate('announcements')}>View Announcement</button></section>
+  </>
+}
+
+function Services({services,openApplication}:{services:Item[];openApplication:(i:Item)=>void}){return <section className="page-section"><PageHeading eyebrow="OUR SERVICES" title="Programs and Assistance"/><div className="cards wide">{services.map(s=><article className="card" key={s.id}><div className="sector">{s.sector}</div><h3>{s.title}</h3><p>{s.summary}</p><button onClick={()=>openApplication(s)}>Apply or register <ChevronRight size={16}/></button></article>)}</div></section>}
+function Announcements({items,openApplication}:{items:Item[];openApplication:(i:Item)=>void}){return <section className="page-section"><PageHeading eyebrow="COMMUNITY UPDATES" title="Announcements"/><div className="announcement-list">{items.map(a=><article key={a.id}><div className="date"><CalendarDays/><span>{a.date?new Date(a.date+'T00:00:00').toLocaleDateString('en-PH',{month:'short',day:'numeric',year:'numeric'}):'Updated'}</span></div><div><span className="sector">{a.sector}</span><h3>{a.title}</h3><p>{a.summary}</p><button className="text-button" onClick={()=>openApplication(a)}>View application steps →</button></div></article>)}</div></section>}
+function About({store}:{store:Store}){return <section className="page-section"><PageHeading eyebrow="ABOUT US" title="Our Mission of Service"/><div className="about-grid"><div className="about-panel"><ShieldCheck/><p>{store.about}</p></div><div><h3>Our Commitment</h3><p>We uphold dignity, accountability, and compassion while coordinating programs for youth, women, senior citizens, persons with disabilities, solo parents, ERPat, and families.</p></div></div></section>}
+function PageHeading({eyebrow,title}:{eyebrow:string;title:string}){return <div className="page-heading"><span>{eyebrow}</span><h1>{title}</h1></div>}
+
+function ApplicationModal({item,onClose}:{item:Item;onClose:()=>void}){
+  const proceed=()=>{window.open(EXTERNAL_URL,'_blank','noopener,noreferrer');onClose()}
+  return <div className="modal-backdrop" role="presentation"><div className="modal" role="dialog" aria-modal="true" aria-labelledby="application-title"><button className="modal-close" onClick={onClose} aria-label="Close"><X/></button><span className="eyebrow">APPLICATION GUIDE</span><h2 id="application-title">Before you apply</h2><p>Please follow these steps for <strong>{item.title}</strong>.</p><ol><li>Prepare a valid ID and any documents requested for your sector.</li><li>Complete the online registration form carefully.</li><li>Wait for the MSWDO office to verify your submitted information.</li></ol><div className="modal-actions"><button className="secondary" onClick={onClose}>Cancel</button><button className="primary" onClick={proceed}>Proceed to carmencebumswdo.com</button></div></div></div>
+}
+
+function Login({onClose,onSuccess}:{onClose:()=>void;onSuccess:()=>void}){
+  const [error,setError]=useState('')
+  const [recovering,setRecovering]=useState(false)
+  const [recoveryStep,setRecoveryStep]=useState<'email'|'code'|'password'>('email')
+  const [recoveryCode,setRecoveryCode]=useState('')
+  const [enteredCode,setEnteredCode]=useState('')
+
+  const submit=(e:FormEvent)=>{
+    e.preventDefault()
+    const f=new FormData(e.target as HTMLFormElement)
+    const account=JSON.parse(localStorage.getItem('mswdo-admin-account')||'{"username":"admin","password":"admin123","email":"'+ADMIN_RECOVERY_EMAIL+'"}')
+    if(f.get('username')===account.username&&f.get('password')===account.password)onSuccess()
+    else setError('Invalid administrator credentials.')
+  }
+
+  const sendCode=(e:FormEvent)=>{
+    e.preventDefault()
+    const email=String(new FormData(e.target as HTMLFormElement).get('email')||'').trim().toLowerCase()
+    const account=JSON.parse(localStorage.getItem('mswdo-admin-account')||'{"username":"admin","password":"admin123","email":"'+ADMIN_RECOVERY_EMAIL+'"}')
+    if(email!==String(account.email).toLowerCase()){setError('No administrator account uses that recovery email.');return}
+    const code=String(Math.floor(100000+Math.random()*900000));setRecoveryCode(code);setEnteredCode('');setError('');setRecoveryStep('code')
+  }
+
+  const verifyCode=(e:FormEvent)=>{
+    e.preventDefault()
+    if(enteredCode!==recoveryCode){setError('The recovery code is incorrect.');return}
+    setError('');setRecoveryStep('password')
+  }
+
+  const resetPassword=(e:FormEvent)=>{
+    e.preventDefault()
+    const f=new FormData(e.target as HTMLFormElement)
+    const password=String(f.get('password')||'');const confirmation=String(f.get('confirmation')||'')
+    if(password.length<8){setError('Password must be at least 8 characters.');return}
+    if(password!==confirmation){setError('Passwords do not match.');return}
+    const account=JSON.parse(localStorage.getItem('mswdo-admin-account')||'{"username":"admin","email":"'+ADMIN_RECOVERY_EMAIL+'"}')
+    localStorage.setItem('mswdo-admin-account',JSON.stringify({...account,password}))
+    setRecovering(false);setRecoveryStep('email');setError('Password updated. Please sign in.')
+  }
+
+  return <div className="modal-backdrop"><div className="modal login-modal">
+    <button className="modal-close" onClick={onClose} aria-label="Close"><X/></button>
+    <div className="login-icon"><ShieldCheck/></div>
+    <h2>{recovering?'Recover Administrator Access':'Administrator Login'}</h2>
+
+    {!recovering&&<><p>Access the content management dashboard.</p><form onSubmit={submit}>
+      <label>Username<input name="username" required autoComplete="username"/></label>
+      <label>Password<input name="password" type="password" required autoComplete="current-password"/></label>
+      {error&&<small className={error.startsWith('Password updated')?'success':'error'}>{error}</small>}
+      <button className="primary full" type="submit">Sign in</button>
+    </form><button className="forgot-button" onClick={()=>{setRecovering(true);setError('')}}>Forgot password?</button></>}
+
+    {recovering&&recoveryStep==='email'&&<><p>Enter the administrator recovery email.</p><form onSubmit={sendCode}>
+      <label>Recovery email<input name="email" type="email" value={ADMIN_RECOVERY_EMAIL} required autoComplete="email" readOnly/></label>
+      {error&&<small className="error">{error}</small>}<button className="primary full" type="submit">Send recovery code</button>
+    </form><button className="forgot-button" onClick={()=>{setRecovering(false);setError('')}}>Back to login</button></>}
+
+    {recovering&&recoveryStep==='code'&&<><p>For this demo, enter the recovery code shown below.</p><div className="recovery-code"><span>Demo recovery code</span><strong>{recoveryCode}</strong></div><form onSubmit={verifyCode}>
+      <label>6-digit code<input value={enteredCode} onChange={e=>setEnteredCode(e.target.value.replace(/\D/g,'').slice(0,6))} inputMode="numeric" required/></label>
+      {error&&<small className="error">{error}</small>}<button className="primary full" type="submit">Verify code</button>
+    </form><button className="forgot-button" onClick={()=>setRecoveryStep('email')}>Use another email</button></>}
+
+    {recovering&&recoveryStep==='password'&&<><p>Create a new administrator password.</p><form onSubmit={resetPassword}>
+      <label>New password<input name="password" type="password" minLength={8} required autoComplete="new-password"/></label>
+      <label>Confirm password<input name="confirmation" type="password" minLength={8} required autoComplete="new-password"/></label>
+      {error&&<small className="error">{error}</small>}<button className="primary full" type="submit">Reset password</button>
+    </form><button className="forgot-button" onClick={()=>{setRecovering(false);setError('')}}>Cancel recovery</button></>}
+  </div></div>
+}
+
+function Admin({store,setStore,logout}:{store:Store;setStore:(s:Store)=>void;logout:()=>void}){
+  const [tab,setTab]=useState<'home'|'services'|'announcements'|'about'>('home')
+  const [createKind,setCreateKind]=useState<'services'|'announcements'|null>(null)
+  const update=(patch:Partial<Store>)=>setStore({...store,...patch})
+  const remove=(kind:'services'|'announcements',id:string)=>{if(confirm('Delete this item?'))update({[kind]:store[kind].filter(i=>i.id!==id)})}
+
+  return <>
+    <section className="admin">
+      <aside>
+        <h2>Admin Dashboard</h2>
+        <button className={tab==='home'?'active':''} onClick={()=>setTab('home')}>Homepage</button>
+        <button className={tab==='services'?'active':''} onClick={()=>setTab('services')}>Services</button>
+        <button className={tab==='announcements'?'active':''} onClick={()=>setTab('announcements')}>Announcements</button>
+        <button className={tab==='about'?'active':''} onClick={()=>setTab('about')}>About</button>
+        <button className="logout" onClick={logout}>Log out</button>
+      </aside>
+      <div className="admin-content">
+        <h1>Manage {tab==='announcements'?'Announcements':tab[0].toUpperCase()+tab.slice(1)}</h1>
+        {tab==='home'&&<div className="form-grid"><label>Homepage headline<textarea value={store.hero} onChange={e=>update({hero:e.target.value})}/></label><label>Homepage introduction<textarea value={store.intro} onChange={e=>update({intro:e.target.value})}/></label></div>}
+        {tab==='about'&&<label className="form-grid">About page description<textarea value={store.about} onChange={e=>update({about:e.target.value})}/></label>}
+        {(tab==='services'||tab==='announcements')&&<>
+          <button className="primary" onClick={()=>setCreateKind(tab)}>+ Create {tab==='services'?'Service':'Announcement'}</button>
+          <div className="admin-list">{store[tab].map(i=><article key={i.id}><div><h3>{i.title}</h3><p>{i.summary}</p><span className="sector">{i.sector}</span></div><button onClick={()=>remove(tab,i.id)} className="delete">Delete</button></article>)}</div>
+        </>}
+      </div>
+    </section>
+    {createKind&&<CreateItemModal kind={createKind} onClose={()=>setCreateKind(null)} onCreate={item=>{update({[createKind]:[item,...store[createKind]]});setCreateKind(null)}}/>}
+  </>
+}
+
+function CreateItemModal({kind,onClose,onCreate}:{kind:'services'|'announcements';onClose:()=>void;onCreate:(item:Item)=>void}){
+  const submit=(e:FormEvent)=>{
+    e.preventDefault()
+    const f=new FormData(e.target as HTMLFormElement)
+    onCreate({
+      id:crypto.randomUUID(),
+      title:String(f.get('title')||'').trim(),
+      summary:String(f.get('content')||'').trim(),
+      sector:String(f.get('sector')||'Family & Community') as Sector,
+      date:kind==='announcements'?new Date().toISOString().slice(0,10):undefined,
+    })
+  }
+  return <div className="modal-backdrop"><div className="modal create-modal" role="dialog" aria-modal="true" aria-labelledby="create-title">
+    <button className="modal-close" onClick={onClose} aria-label="Close"><X/></button>
+    <span className="eyebrow">ADMIN CONTENT</span>
+    <h2 id="create-title">Create {kind==='services'?'Service':'Announcement'}</h2>
+    <p>Complete the fields below, then publish the {kind==='services'?'service':'announcement'}.</p>
+    <form onSubmit={submit}>
+      <label>Title<input name="title" placeholder={kind==='services'?'e.g. Assistance to Individuals in Crisis':'e.g. Community Family Day'} required maxLength={120}/></label>
+      <label>Content<textarea name="content" placeholder="Enter the full description or details..." required minLength={5} maxLength={2000}/></label>
+      <label>Selected sector<select name="sector" defaultValue="Family & Community"><option>Youth</option><option>Women</option><option>Senior Citizens</option><option>Persons with Disability</option><option>Solo Parent</option><option>ERPat</option><option>Family & Community</option></select></label>
+      <div className="modal-actions"><button className="secondary" type="button" onClick={onClose}>Cancel</button><button className="primary" type="submit">Publish {kind==='services'?'Service':'Announcement'}</button></div>
+    </form>
+  </div></div>
+}
