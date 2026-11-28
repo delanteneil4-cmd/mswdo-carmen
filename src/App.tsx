@@ -224,7 +224,7 @@ function Login({onClose,onSuccess}:{onClose:()=>void;onSuccess:()=>void}){
 }
 
 function Admin({store,setStore,syncStatus,logout}:{store:Store;setStore:(s:Store)=>void;syncStatus:'Local'|'Syncing'|'Published'|'Offline';logout:()=>void}){
-  const [tab,setTab]=useState<'home'|'services'|'announcements'|'about'|'profile'>('home')
+  const [tab,setTab]=useState<'home'|'services'|'announcements'|'about'|'security'>('home')
   const [createKind,setCreateKind]=useState<'services'|'announcements'|null>(null)
   const update=(patch:Partial<Store>)=>setStore({...store,...patch})
   const remove=(kind:'services'|'announcements',id:string)=>{if(confirm('Delete this item?'))update({[kind]:store[kind].filter(i=>i.id!==id)})}
@@ -238,19 +238,19 @@ function Admin({store,setStore,syncStatus,logout}:{store:Store;setStore:(s:Store
           <button className={tab==='services'?'active':''} onClick={()=>setTab('services')}>Services</button>
           <button className={tab==='announcements'?'active':''} onClick={()=>setTab('announcements')}>Announcements</button>
           <button className={tab==='about'?'active':''} onClick={()=>setTab('about')}>About</button>
-          <button className={tab==='profile'?'active':''} onClick={()=>setTab('profile')}>Profile</button>
+          <button className={tab==='security'?'active':''} onClick={()=>setTab('security')}>Security</button>
         </nav>
         <button className="logout" onClick={logout}>Log out</button>
       </aside>
       <div className="admin-content admin-main">
-        <div className="admin-workspace-heading"><div><span className="admin-kicker">MSWDO CONTENT MANAGEMENT</span><h1>{tab==='profile'?'Administrator Profile':`Manage ${tab==='announcements'?'Announcements':tab[0].toUpperCase()+tab.slice(1)}`}</h1><p>{tab==='home'?'Update the public homepage headline and introduction.':tab==='services'?'Create, publish, and remove public services.':tab==='announcements'?'Manage the latest community announcements.':tab==='about'?'Edit and preview the office About page.':'Manage administrator security, appearance, and homepage cover.'}</p></div><span className="sync-status">● {syncStatus}</span></div>
+        <div className="admin-workspace-heading"><div><span className="admin-kicker">MSWDO ACCOUNT MANAGEMENT</span><h1>{tab==='security'?'Account Security':`Manage ${tab==='announcements'?'Announcements':tab[0].toUpperCase()+tab.slice(1)}`}</h1><p>{tab==='home'?'Publish homepage content for public visitors.':tab==='services'?'Create, publish, and remove public services.':tab==='announcements'?'Create and manage public announcements.':tab==='about'?'Edit About MSWDO and Our Commitment.':'Change the administrator account password.'}</p></div><span className="sync-status">● {syncStatus}</span></div>
         {tab==='home'&&<div className="form-grid"><label>Homepage headline<textarea value={store.hero} onChange={e=>update({hero:e.target.value})}/></label><label>Homepage introduction<textarea value={store.intro} onChange={e=>update({intro:e.target.value})}/></label></div>}
         {tab==='about'&&<div className="about-editor"><section className="editor-card"><div className="editor-card-heading"><div><span>PAGE CONTENT</span><h2>About MSWDO</h2></div><span className="draft-badge">Live preview</span></div><label>About MSWDO<textarea value={store.about} onChange={e=>update({about:e.target.value})} placeholder="Describe the office, mission, and services..."/></label><label>Our Commitment<textarea value={store.commitment||''} onChange={e=>update({commitment:e.target.value})} placeholder="Describe the office commitment..."/></label><div className="editor-footer"><span>{store.about.length+String(store.commitment||'').length} characters</span><button type="button" className="primary" onClick={()=>window.location.hash='about'}>Preview Public Page</button></div></section><aside className="about-preview"><div className="preview-header"><ShieldCheck size={28}/><span>MSWDO Carmen</span></div><h3>About MSWDO</h3><p>{store.about||'Enter About MSWDO content to preview it here.'}</p><h3>Our Commitment</h3><p>{store.commitment||'Enter Our Commitment content to preview it here.'}</p></aside></div>}
         {(tab==='services'||tab==='announcements')&&<>
           <button className="primary" onClick={()=>setCreateKind(tab)}>+ Create {tab==='services'?'Service':'Announcement'}</button>
           <div className="admin-list">{store[tab].map(i=><article key={i.id}><div><h3>{i.title}</h3><p>{i.summary}</p><span className="sector">{i.sector}</span></div><button onClick={()=>remove(tab,i.id)} className="delete">Delete</button></article>)}</div>
         </>}
-        {tab==='profile'&&<div className="profile-settings profile-settings-simple"><section><h2>Administrator Password</h2><ProfilePassword/></section><section><h2>Homepage Cover Photo</h2><label className="upload-area"><span>Choose a cover photo</span><input type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>{const file=e.target.files?.[0];if(!file)return;if(file.size>5*1024*1024){alert('Please choose an image smaller than 5 MB.');return}const reader=new FileReader();reader.onload=()=>{const cover=String(reader.result);localStorage.setItem('mswdo-cover-photo',cover);document.documentElement.style.setProperty('--cover-photo',`url(${cover})`);update({coverPhoto:cover})};reader.readAsDataURL(file)}} /></label>{store.coverPhoto&&<div className="cover-preview"><img src={store.coverPhoto} alt="Homepage cover preview"/><button type="button" className="delete" onClick={()=>{localStorage.removeItem('mswdo-cover-photo');document.documentElement.style.removeProperty('--cover-photo');update({coverPhoto:''})}}>Remove Cover</button></div>}</section></div>}
+        {tab==='security'&&<div className="security-settings"><section><div className="security-card-heading"><span>ACCOUNT SECURITY</span><h2>Change Administrator Password</h2><p>Enter the current password, then set and confirm a new secure password.</p></div><ProfilePassword/></section></div>}
       </div>
     </section>
     {createKind&&<CreateItemModal kind={createKind} onClose={()=>setCreateKind(null)} onCreate={item=>{update({[createKind]:[item,...store[createKind]]});setCreateKind(null)}}/>}
