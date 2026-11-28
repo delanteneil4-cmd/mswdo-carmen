@@ -11,12 +11,9 @@ A responsive public website and demo administrator dashboard for the Municipalit
 - Sector-based application modal before opening the external Carmencebu MSWDO portal
 - Mobile-responsive navigation and accessible modal controls
 
-## Demo credentials
+## Admin access
 
-- Username: `admin`
-- Password: `admin123`
-
-Change these credentials before production use.
+There are no built-in administrator credentials. Admins sign in with their Supabase Auth email and password. Only Auth users added to the `public.admin_users` allowlist can manage site content.
 
 ## Run locally
 
@@ -39,32 +36,34 @@ The production files are generated in `dist/`.
 ## Cloudflare Pages deployment
 
 1. Push this project to GitHub or GitLab.
-2. In Cloudflare dashboard, create a Pages project and connect the repository.
-3. Set build command to `npm run build`.
-4. Set build output directory to `dist`.
-5. Deploy.
+2. In Cloudflare, create a **Pages** project and connect the repository. Do not create a Workers Builds project for this setup.
+3. Select the Vite preset, or configure the build command as `npm run build` and output directory as `dist`.
+4. Configure `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in the Pages project's environment variables.
+5. Let Pages deploy the build; do not set `npx wrangler deploy` as the deploy command.
 
-For SPA route refreshes, add a Cloudflare Pages `_redirects` rule:
+The app uses hash-based navigation, so it does not need a catch-all `_redirects` rule. The repository's `wrangler.toml` uses `pages_build_output_dir` for Pages local development and deployment tooling.
 
-```text
-/* /index.html 200
-```
+## Data and access
 
-## Important production note
-
-This starter stores demo content and session state in browser storage. It is suitable for a UI prototype, not as a shared database-backed system. Before public use, replace browser storage and demo authentication with Cloudflare D1/KV plus secure server-side authentication and Cloudflare Pages Functions or Workers.
+Public pages read content from Supabase. Admin publishing requires a valid Supabase Auth session and an entry in `public.admin_users`; browser storage is only a local cache and does not grant publishing access. Never put a Supabase service-role key in the frontend or in a `VITE_` variable.
 
 ## Supabase setup
 
-1. Create a Supabase project.
-2. Open the SQL Editor and run `supabase-schema.sql`.
-3. Create `.env.local` from `.env.example`:
-   ```text
-   VITE_SUPABASE_URL=https://YOUR_PROJECT_ID.supabase.co
-   VITE_SUPABASE_ANON_KEY=YOUR_ANON_KEY
+1. Create a Supabase project and run `supabase-schema.sql` in its SQL Editor.
+2. In **Authentication → Users**, create the administrator using the email and password they will use to sign in.
+3. Add that user's Auth ID to the admin allowlist. Replace the email in this query with the administrator's email, then run it in the SQL Editor:
+   ```sql
+   insert into public.admin_users (user_id)
+   select id from auth.users where email = 'admin@example.com'
+   on conflict (user_id) do nothing;
    ```
-4. In Supabase Authentication, create the administrator account.
-5. Add the same environment variables to Vercel under Project Settings → Environment Variables.
-6. Redeploy the project.
+4. In **Authentication → URL Configuration**, set the production Site URL and allow the local Vite URL and deployed site URL as redirect URLs for password recovery.
+5. Create `.env.local` from `.env.example` with the project URL and public anon/publishable key from **Project Settings → API**:
+   ```text
+   VITE_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
+   VITE_SUPABASE_ANON_KEY=YOUR_PUBLIC_ANON_OR_PUBLISHABLE_KEY
+   ```
+   `.env.local` is ignored by Git. Never use a service-role key here.
+6. Restart the local dev server. For Cloudflare Pages, add the same two public project variables in the Pages project's environment-variable settings and redeploy.
 
-The system uses the `site_content` table to share Homepage, Services, Announcements, and About updates across all devices.
+The app stores Homepage, Services, Announcements, and About content in `public.site_content`. The `public.admin_users` table restricts publishing to explicitly approved Auth users.

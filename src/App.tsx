@@ -1,5 +1,6 @@
 import { FormEvent, useEffect, useRef, useState } from 'react'
 import { CalendarDays, ChevronRight, Eye, EyeOff, HeartHandshake, ShieldCheck, X, Users, Clock3, ExternalLink, HandHeart, House, BriefcaseBusiness, Megaphone, Info, LockKeyhole, LogOut } from 'lucide-react'
+import type { Session } from '@supabase/supabase-js'
 import { supabase, hasSupabase } from './supabase'
 
 type Page = 'home'|'services'|'announcements'|'about'
@@ -8,7 +9,6 @@ type Item = { id:string; title:string; summary:string; sector?:Sector; date?:str
 type Store = { hero:string; intro:string; about:string; commitment:string; services:Item[]; announcements:Item[]; theme?:string; coverPhoto?:string }
 
 const EXTERNAL_URL='https://carmencebumswdo.com'
-const ADMIN_RECOVERY_EMAIL='mswdo.carmencebu5@gmail.com'
 const initialStore:Store={
   hero:'Supporting Lives. Building a Caring Community.',
   intro:'The Municipal Social Welfare and Development Office of Carmen, Cebu provides inclusive, responsive, and people-centered social services.',
@@ -40,8 +40,10 @@ function loadStore(){
 export default function App(){
   const [page,setPage]=useState<Page>((location.hash.slice(1)||'home') as Page)
   const [store,setStore]=useState<Store>(loadStore)
-  const [admin,setAdmin]=useState(sessionStorage.getItem('mswdo-admin')==='true')
+  const [admin,setAdmin]=useState(false)
+  const [authReady,setAuthReady]=useState(false)
   const [loginOpen,setLoginOpen]=useState(false)
+  const [recoveryRequired,setRecoveryRequired]=useState(false)
   const [mobile,setMobile]=useState(false)
   const [application,setApplication]=useState<Item|null>(null)
   const [creatingService,setCreatingService]=useState(false)
@@ -53,6 +55,33 @@ export default function App(){
   const navigate=(p:Page)=>{location.hash=p;setPage(p);setMobile(false);window.scrollTo({top:0,behavior:'smooth'})}
 
   const openCreate=(kind:'services'|'announcements')=>{kind==='services'?setCreatingService(true):setCreatingAnnouncement(true)}
+
+  useEffect(()=>{
+    if(!supabase){setAuthReady(true);return}
+    const client=supabase
+    let active=true
+    const restoreAdmin=async(session:Session|null)=>{
+      if(!session){setAdmin(false);setAuthReady(true);return}
+      const {data,error}=await client.from('admin_users').select('user_id').eq('user_id',session.user.id).maybeSingle()
+      if(!active)return
+      if(error)console.error('Unable to verify administrator access.',error)
+      setAdmin(Boolean(data))
+      setAuthReady(true)
+    }
+    const {data:{subscription}}=client.auth.onAuthStateChange((event,session)=>{
+      if(!active)return
+      if(event==='PASSWORD_RECOVERY'){setRecoveryRequired(true);setLoginOpen(true)}
+      if(!session){setAdmin(false);setAuthReady(true);return}
+      setAuthReady(false)
+      window.setTimeout(()=>{if(active)void restoreAdmin(session)},0)
+    })
+    client.auth.getSession().then(({data,error})=>{
+      if(!active)return
+      if(error){console.error('Unable to restore the Supabase session.',error);setAuthReady(true);return}
+      void restoreAdmin(data.session)
+    })
+    return()=>{active=false;subscription.unsubscribe()}
+  },[])
 
   useEffect(()=>{
     let active=true
@@ -71,6 +100,7 @@ export default function App(){
   useEffect(()=>{
     if(!remoteLoaded.current)return
     localStorage.setItem('mswdo-store',JSON.stringify(store))
+    if(!admin)return
     const timer=window.setTimeout(async()=>{
       setSyncStatus('Syncing')
       if(!hasSupabase||!supabase){setSyncStatus('Offline');return}
@@ -78,7 +108,7 @@ export default function App(){
       setSyncStatus(error?'Offline':'Published')
     },700)
     return()=>window.clearTimeout(timer)
-  },[store])
+  },[store,admin])
 
   useEffect(()=>{
     const cover=localStorage.getItem('mswdo-cover-photo')
@@ -86,8 +116,16 @@ export default function App(){
   },[])
 
   useEffect(()=>{
-    if((page as string)==='admin'&&!admin){navigate('home')}
-  },[page,admin])
+    if((page as string)==='admin'&&authReady&&!admin){navigate('home')}
+  },[page,admin,authReady])
+
+  const logout=async()=>{
+    if(!supabase)return
+    const {error}=await supabase.auth.signOut()
+    if(error){window.alert(`Unable to log out: ${error.message}`);return}
+    setAdmin(false)
+    navigate('home')
+  }
 
   return <div className="app">
     {!(admin && (page as string)==='admin')&&<header>
@@ -111,11 +149,11 @@ export default function App(){
       {page==='services'&&<Services services={store.services} openApplication={setApplication}/>} 
       {page==='announcements'&&<Announcements items={store.announcements} openApplication={setApplication}/>} 
       {page==='about'&&<About store={store}/>} 
-      {(page as string)==='admin'&&admin&&<Admin store={store} setStore={setStore} syncStatus={syncStatus} logout={()=>{sessionStorage.removeItem('mswdo-admin');setAdmin(false);navigate('home')}}/>}
+      {(page as string)==='admin'&&admin&&<Admin store={store} setStore={setStore} syncStatus={syncStatus} logout={logout}/>}
     </main>
 
     {!(admin && (page as string)==='admin')&&<footer><div><strong>MSWDO Carmen, Cebu</strong><p>Municipal Compound, Carmen, Cebu</p></div><p>© 2026 Municipal Social Welfare and Development Office</p></footer>}
-    {loginOpen&&<Login onClose={()=>setLoginOpen(false)} onSuccess={()=>{sessionStorage.setItem('mswdo-admin','true');setAdmin(true);setLoginOpen(false);navigate('admin' as Page)}}/>}
+    {loginOpen&&<Login key={recoveryRequired?'recovery':'login'} startRecovery={recoveryRequired} onClose={()=>{setLoginOpen(false);setRecoveryRequired(false)}} onRecoveryComplete={()=>setRecoveryRequired(false)} onSuccess={()=>{setAdmin(true);setLoginOpen(false);setRecoveryRequired(false);navigate('admin' as Page)}}/>}
     {application&&<ApplicationModal item={application} onClose={()=>setApplication(null)}/>} 
     {creatingService&&<CreateItemModal kind="services" onClose={()=>setCreatingService(false)} onCreate={item=>{setStore(s=>({...s,services:[item,...s.services]}));setCreatingService(false)}}/>}
     {creatingAnnouncement&&<CreateItemModal kind="announcements" onClose={()=>setCreatingAnnouncement(false)} onCreate={item=>{setStore(s=>({...s,announcements:[item,...s.announcements]}));setCreatingAnnouncement(false)}}/>}
@@ -157,76 +195,93 @@ function ApplicationModal({item,onClose}:{item:Item;onClose:()=>void}){
   </div></div>
 }
 
-function Login({onClose,onSuccess}:{onClose:()=>void;onSuccess:()=>void}){
+function Login({onClose,onSuccess,onRecoveryComplete,startRecovery}:{onClose:()=>void;onSuccess:()=>void;onRecoveryComplete:()=>void;startRecovery:boolean}){
   const [error,setError]=useState('')
-  const [recovering,setRecovering]=useState(false)
-  const [recoveryStep,setRecoveryStep]=useState<'email'|'code'|'password'>('email')
-  const [recoveryCode,setRecoveryCode]=useState('')
-  const [enteredCode,setEnteredCode]=useState('')
+  const [notice,setNotice]=useState('')
+  const [recovering,setRecovering]=useState(startRecovery)
+  const [recoveryStep,setRecoveryStep]=useState<'email'|'password'>(startRecovery?'password':'email')
   const [passwordVisible,setPasswordVisible]=useState(false)
+  const [busy,setBusy]=useState(false)
+  const [passwordUpdated,setPasswordUpdated]=useState(false)
+  const [recoveryAuthorized,setRecoveryAuthorized]=useState(false)
 
-  const submit=(e:FormEvent)=>{
+  const submit=async(e:FormEvent<HTMLFormElement>)=>{
     e.preventDefault()
-    const f=new FormData(e.target as HTMLFormElement)
-    let account={username:'admin',password:'admin123',email:ADMIN_RECOVERY_EMAIL}
-    try{account={...account,...JSON.parse(localStorage.getItem('mswdo-admin-account')||'{}')}}catch{}
-    if(f.get('username')===account.username&&f.get('password')===account.password){onSuccess()}
-    else setError('Invalid administrator credentials.')
+    if(!supabase){setError('Supabase is not configured. Add the project URL and anonymous key to .env.local.');return}
+    const f=new FormData(e.currentTarget)
+    const email=String(f.get('email')||'').trim().toLowerCase()
+    const password=String(f.get('password')||'')
+    setBusy(true);setError('');setNotice('')
+    const {data,error}=await supabase.auth.signInWithPassword({email,password})
+    if(error){setBusy(false);setError(error.message==='Invalid login credentials'?'Invalid email or password.':error.message);return}
+    const {data:administrator,error:accessError}=await supabase.from('admin_users').select('user_id').eq('user_id',data.user.id).maybeSingle()
+    if(accessError||!administrator){
+      const {error:signOutError}=await supabase.auth.signOut()
+      if(signOutError)console.error('Unable to close an unauthorized Supabase session.',signOutError)
+      setBusy(false)
+      setError(accessError?`Unable to verify administrator access: ${accessError.message}`:'This account is not authorized to manage the site.')
+      return
+    }
+    setBusy(false)
+    onSuccess()
   }
 
-  const sendCode=(e:FormEvent)=>{
+  const sendRecoveryLink=async(e:FormEvent<HTMLFormElement>)=>{
     e.preventDefault()
-    const email=String(new FormData(e.target as HTMLFormElement).get('email')||'').trim().toLowerCase()
-    const account=JSON.parse(localStorage.getItem('mswdo-admin-account')||'{"username":"admin","password":"admin123","email":"'+ADMIN_RECOVERY_EMAIL+'"}')
-    if(email!==String(account.email).toLowerCase()){setError('No administrator account uses that recovery email.');return}
-    const code=String(Math.floor(100000+Math.random()*900000));setRecoveryCode(code);setEnteredCode('');setError('');setRecoveryStep('code')
+    if(!supabase){setError('Supabase is not configured. Add the project URL and anonymous key to .env.local.');return}
+    const email=String(new FormData(e.currentTarget).get('email')||'').trim().toLowerCase()
+    setBusy(true);setError('');setNotice('')
+    const {error}=await supabase.auth.resetPasswordForEmail(email,{redirectTo:window.location.origin})
+    setBusy(false)
+    if(error){setError(error.message);return}
+    setNotice('If this email belongs to an administrator account, a password reset link is on its way.')
   }
 
-  const verifyCode=(e:FormEvent)=>{
+  const resetPassword=async(e:FormEvent<HTMLFormElement>)=>{
     e.preventDefault()
-    if(enteredCode!==recoveryCode){setError('The recovery code is incorrect.');return}
-    setError('');setRecoveryStep('password')
-  }
-
-  const resetPassword=(e:FormEvent)=>{
-    e.preventDefault()
-    const f=new FormData(e.target as HTMLFormElement)
+    if(!supabase){setError('Supabase is not configured. Add the project URL and anonymous key to .env.local.');return}
+    const f=new FormData(e.currentTarget)
     const password=String(f.get('password')||'');const confirmation=String(f.get('confirmation')||'')
     if(password.length<8){setError('Password must be at least 8 characters.');return}
     if(password!==confirmation){setError('Passwords do not match.');return}
-    const account=JSON.parse(localStorage.getItem('mswdo-admin-account')||'{"username":"admin","email":"'+ADMIN_RECOVERY_EMAIL+'"}')
-    localStorage.setItem('mswdo-admin-account',JSON.stringify({...account,password}))
-    setRecovering(false);setRecoveryStep('email');setError('Password updated. Please sign in.')
+    setBusy(true);setError('')
+    const {error}=await supabase.auth.updateUser({password})
+    setBusy(false)
+    if(error){setError(error.message);return}
+    const {data:{user},error:userError}=await supabase.auth.getUser()
+    if(userError||!user){setError(userError?.message||'Could not verify the administrator account.');return}
+    const {data:administrator,error:accessError}=await supabase.from('admin_users').select('user_id').eq('user_id',user.id).maybeSingle()
+    if(accessError){setError(`Unable to verify administrator access: ${accessError.message}`);return}
+    setRecovering(false);setPasswordUpdated(true);setRecoveryAuthorized(Boolean(administrator))
+    setNotice(administrator?'Password updated successfully. You can now continue to the admin dashboard.':'Password updated, but this account is not authorized to manage the site.')
   }
+
+  const backToLogin=()=>{setRecovering(false);setRecoveryStep('email');setError('');setNotice('');onRecoveryComplete()}
 
   return <div className="modal-backdrop login-backdrop" role="presentation"><div className="modal login-modal" role="dialog" aria-modal="true" aria-labelledby="login-title">
     <button type="button" className="modal-close" onClick={onClose} aria-label="Close"><X/></button>
     <div className="login-icon"><ShieldCheck size={26}/></div>
     <span className="login-kicker">MSWDO CARMEN · ADMINISTRATION</span>
-    <h2 id="login-title">{recovering?'Recover Administrator Access':'Welcome back'}</h2>
+    <h2 id="login-title">{recovering?(recoveryStep==='password'?'Set a new password':'Recover administrator access'):'Welcome back'}</h2>
 
-    {!recovering&&<><p className="login-description">Sign in to manage services, announcements, and public information.</p><form onSubmit={submit}>
-      <label>Username<input name="username" required autoComplete="username"/></label>
+    {!recovering&&!passwordUpdated&&<><p className="login-description">Sign in to manage services, announcements, and public information.</p><form onSubmit={submit}>
+      <label>Email address<input name="email" type="email" required autoComplete="email"/></label>
       <label>Password<div className="password-field"><input name="password" type={passwordVisible?'text':'password'} required autoComplete="current-password"/><button type="button" className="password-toggle" onClick={()=>setPasswordVisible(v=>!v)} aria-label={passwordVisible?'Hide password':'Show password'}>{passwordVisible?<EyeOff size={18}/>:<Eye size={18}/>}</button></div></label>
-      {error&&<small role="status" className={error.startsWith('Password updated')?'success':'error'}>{error}</small>}
-      <button className="primary full" type="submit">Sign in</button>
-    </form><button type="button" className="forgot-button" onClick={()=>{setRecovering(true);setError('')}}>Forgot password?</button></>}
+      {error&&<small role="status" className="error">{error}</small>}
+      <button className="primary full" type="submit" disabled={busy}>{busy?'Signing in...':'Sign in'}</button>
+    </form><button type="button" className="forgot-button" onClick={()=>{setRecovering(true);setError('');setNotice('')}}>Forgot password?</button></>}
 
-    {recovering&&recoveryStep==='email'&&<><p className="login-description">Enter the administrator recovery email to reset access.</p><form onSubmit={sendCode}>
-      <label>Recovery email<input name="email" type="email" value={ADMIN_RECOVERY_EMAIL} required autoComplete="email" readOnly/></label>
-      {error&&<small role="status" className="error">{error}</small>}<button className="primary full" type="submit">Send recovery code</button>
-    </form><button type="button" className="forgot-button" onClick={()=>{setRecovering(false);setError('')}}>Back to login</button></>}
-
-    {recovering&&recoveryStep==='code'&&<><p className="login-description">Enter the six-digit code below to continue.</p><div className="recovery-code"><span>Demo recovery code</span><strong>{recoveryCode}</strong></div><form onSubmit={verifyCode}>
-      <label>6-digit code<input value={enteredCode} onChange={e=>setEnteredCode(e.target.value.replace(/\D/g,'').slice(0,6))} inputMode="numeric" required/></label>
-      {error&&<small role="status" className="error">{error}</small>}<button className="primary full" type="submit">Verify code</button>
-    </form><button type="button" className="forgot-button" onClick={()=>setRecoveryStep('email')}>Use another email</button></>}
+    {recovering&&recoveryStep==='email'&&<><p className="login-description">Enter the email address linked to your administrator account.</p><form onSubmit={sendRecoveryLink}>
+      <label>Account email<input name="email" type="email" required autoComplete="email"/></label>
+      {error&&<small role="status" className="error">{error}</small>}{notice&&<small role="status" className="success">{notice}</small>}<button className="primary full" type="submit" disabled={busy}>{busy?'Sending link...':'Send reset link'}</button>
+    </form><button type="button" className="forgot-button" onClick={backToLogin}>Back to login</button></>}
 
     {recovering&&recoveryStep==='password'&&<><p className="login-description">Create a new password with at least eight characters.</p><form onSubmit={resetPassword}>
       <label>New password<input name="password" type="password" minLength={8} required autoComplete="new-password"/></label>
       <label>Confirm password<input name="confirmation" type="password" minLength={8} required autoComplete="new-password"/></label>
-      {error&&<small role="status" className="error">{error}</small>}<button className="primary full" type="submit">Reset password</button>
-    </form><button type="button" className="forgot-button" onClick={()=>{setRecovering(false);setError('')}}>Cancel recovery</button></>}
+      {error&&<small role="status" className="error">{error}</small>}<button className="primary full" type="submit" disabled={busy}>{busy?'Updating...':'Update password'}</button>
+    </form><button type="button" className="forgot-button" onClick={backToLogin}>Back to login</button></>}
+    {passwordUpdated&&<><p className="login-description" role="status">{notice}</p><button type="button" className="primary full" onClick={recoveryAuthorized?onSuccess:onClose}>{recoveryAuthorized?'Continue to admin dashboard':'Close'}</button></>}
   </div></div>
 }
 
@@ -309,19 +364,26 @@ function CreateItemModal({kind,onClose,onCreate}:{kind:'services'|'announcements
 function ProfilePassword(){
   const [visible,setVisible]=useState(false)
   const [message,setMessage]=useState('')
-  const submit=(e:FormEvent<HTMLFormElement>)=>{
+  const [busy,setBusy]=useState(false)
+  const submit=async(e:FormEvent<HTMLFormElement>)=>{
     e.preventDefault()
+    if(!supabase){setMessage('Supabase is not configured.');return}
     const form=e.currentTarget
     const f=new FormData(form)
     const password=String(f.get('password')||'')
     const confirm=String(f.get('confirm')||'')
     const current=String(f.get('current')||'')
-    const account=JSON.parse(localStorage.getItem('mswdo-admin-account')||'{"username":"admin","password":"admin123","email":"'+ADMIN_RECOVERY_EMAIL+'"}')
-    if(current!==account.password){setMessage('Current password is incorrect.');return}
     if(password.length<8){setMessage('Password must be at least 8 characters.');return}
     if(password!==confirm){setMessage('Passwords do not match.');return}
-    localStorage.setItem('mswdo-admin-account',JSON.stringify({...account,password}))
+    setBusy(true);setMessage('')
+    const {data,error:userError}=await supabase.auth.getUser()
+    if(userError||!data.user?.email){setBusy(false);setMessage(userError?.message||'Could not verify the administrator account.');return}
+    const {error:verifyError}=await supabase.auth.signInWithPassword({email:data.user.email,password:current})
+    if(verifyError){setBusy(false);setMessage(verifyError.message==='Invalid login credentials'?'Current password is incorrect.':verifyError.message);return}
+    const {error}=await supabase.auth.updateUser({password})
+    setBusy(false)
+    if(error){setMessage(error.message);return}
     form.reset();setMessage('Password updated successfully.')
   }
-  return <form className="password-update-form" onSubmit={submit}><label>Current password<input name="current" type="password" required autoComplete="current-password"/></label><label>New password<div className="password-field"><input name="password" type={visible?'text':'password'} minLength={8} required/><button type="button" className="password-toggle" onClick={()=>setVisible(v=>!v)} aria-label={visible?'Hide password':'Show password'}>{visible?<EyeOff size={18}/>:<Eye size={18}/>}</button></div></label><label>Confirm password<div className="password-field"><input name="confirm" type={visible?'text':'password'} minLength={8} required/><button type="button" className="password-toggle" onClick={()=>setVisible(v=>!v)} aria-label={visible?'Hide password':'Show password'}>{visible?<EyeOff size={18}/>:<Eye size={18}/>}</button></div></label>{message&&<small className={message.includes('successfully')?'success':'error'}>{message}</small>}<button className="primary" type="submit">Update Password</button></form>
+  return <form className="password-update-form" onSubmit={submit}><label>Current password<input name="current" type="password" required autoComplete="current-password"/></label><label>New password<div className="password-field"><input name="password" type={visible?'text':'password'} minLength={8} required autoComplete="new-password"/><button type="button" className="password-toggle" onClick={()=>setVisible(v=>!v)} aria-label={visible?'Hide password':'Show password'}>{visible?<EyeOff size={18}/>:<Eye size={18}/>}</button></div></label><label>Confirm password<div className="password-field"><input name="confirm" type={visible?'text':'password'} minLength={8} required autoComplete="new-password"/><button type="button" className="password-toggle" onClick={()=>setVisible(v=>!v)} aria-label={visible?'Hide password':'Show password'}>{visible?<EyeOff size={18}/>:<Eye size={18}/>}</button></div></label>{message&&<small role="status" className={message.includes('successfully')?'success':'error'}>{message}</small>}<button className="primary" type="submit" disabled={busy}>{busy?'Updating...':'Update Password'}</button></form>
 }
