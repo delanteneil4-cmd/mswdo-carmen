@@ -81,8 +81,6 @@ export default function App(){
   },[store])
 
   useEffect(()=>{
-    const theme=localStorage.getItem('mswdo-theme')
-    if(theme)document.documentElement.dataset.theme=theme
     const cover=localStorage.getItem('mswdo-cover-photo')
     if(cover)document.documentElement.style.setProperty('--cover-photo',`url(${cover})`)
   },[])
@@ -251,13 +249,7 @@ function Admin({store,setStore,syncStatus,logout}:{store:Store;setStore:(s:Store
           <button className="primary" onClick={()=>setCreateKind(tab)}>+ Create {tab==='services'?'Service':'Announcement'}</button>
           <div className="admin-list">{store[tab].map(i=><article key={i.id}><div><h3>{i.title}</h3><p>{i.summary}</p><span className="sector">{i.sector}</span></div><button onClick={()=>remove(tab,i.id)} className="delete">Delete</button></article>)}</div>
         </>}
-        {tab==='profile'&&<div className="profile-settings">
-          <section><h2>Administrator Password</h2><ProfilePassword/></section>
-          <section><h2>System Color Theme</h2><div className="theme-options">
-            {(['blue','navy','sky','teal','slate','royal'] as const).map(theme=><button key={theme} type="button" onClick={()=>{document.documentElement.dataset.theme=theme;localStorage.setItem('mswdo-theme',theme);update({theme})}}><span className={`theme-swatch ${theme}`}></span>{theme[0].toUpperCase()+theme.slice(1)}</button>)}
-          </div></section>
-          <section><h2>Homepage Cover Photo</h2><label className="upload-area"><span>Choose a cover photo</span><input type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>{const file=e.target.files?.[0];if(!file)return;if(file.size>5*1024*1024){alert('Please choose an image smaller than 5 MB.');return}const reader=new FileReader();reader.onload=()=>{const cover=String(reader.result);localStorage.setItem('mswdo-cover-photo',cover);document.documentElement.style.setProperty('--cover-photo',`url(${cover})`);update({coverPhoto:cover})};reader.readAsDataURL(file)}} /></label>{store.coverPhoto&&<div className="cover-preview"><img src={store.coverPhoto} alt="Homepage cover preview"/><button type="button" className="delete" onClick={()=>{localStorage.removeItem('mswdo-cover-photo');document.documentElement.style.removeProperty('--cover-photo');update({coverPhoto:''})}}>Remove Cover</button></div>}</section>
-        </div>}
+        {tab==='profile'&&<div className="profile-settings profile-settings-simple"><section><h2>Administrator Password</h2><ProfilePassword/></section><section><h2>Homepage Cover Photo</h2><label className="upload-area"><span>Choose a cover photo</span><input type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>{const file=e.target.files?.[0];if(!file)return;if(file.size>5*1024*1024){alert('Please choose an image smaller than 5 MB.');return}const reader=new FileReader();reader.onload=()=>{const cover=String(reader.result);localStorage.setItem('mswdo-cover-photo',cover);document.documentElement.style.setProperty('--cover-photo',`url(${cover})`);update({coverPhoto:cover})};reader.readAsDataURL(file)}} /></label>{store.coverPhoto&&<div className="cover-preview"><img src={store.coverPhoto} alt="Homepage cover preview"/><button type="button" className="delete" onClick={()=>{localStorage.removeItem('mswdo-cover-photo');document.documentElement.style.removeProperty('--cover-photo');update({coverPhoto:''})}}>Remove Cover</button></div>}</section></div>}
       </div>
     </section>
     {createKind&&<CreateItemModal kind={createKind} onClose={()=>setCreateKind(null)} onCreate={item=>{update({[createKind]:[item,...store[createKind]]});setCreateKind(null)}}/>}
