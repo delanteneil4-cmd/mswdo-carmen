@@ -33,15 +33,14 @@ npm.cmd run preview
 
 The production files are generated in `dist/`.
 
-## Cloudflare Pages deployment
+## Cloudflare Workers deployment
 
 1. Push this project to GitHub or GitLab.
-2. In Cloudflare, create a **Pages** project and connect the repository. Do not create a Workers Builds project for this setup.
-3. Select the Vite preset, or configure the build command as `npm run build` and output directory as `dist`.
-4. Configure `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in the Pages project's environment variables.
-5. Let Pages deploy the build; do not set `npx wrangler deploy` as the deploy command.
+2. In Cloudflare, create a **Workers Builds** project and connect the repository.
+3. Set the build command to `npm run build` and the deploy command to `npx wrangler deploy`.
+4. Configure `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` as build environment variables so Vite can include them in the generated client.
 
-The app uses hash-based navigation, so it does not need a catch-all `_redirects` rule. The repository's `wrangler.toml` uses `pages_build_output_dir` for Pages local development and deployment tooling.
+The repository's `wrangler.toml` sets `assets.directory` to `./dist`, so Wrangler uploads the generated static files with `wrangler deploy`. The app uses hash-based navigation and does not need a catch-all `_redirects` rule.
 
 ## Data and access
 
@@ -64,6 +63,6 @@ Public pages read content from Supabase. Admin publishing requires a valid Supab
    VITE_SUPABASE_ANON_KEY=YOUR_PUBLIC_ANON_OR_PUBLISHABLE_KEY
    ```
    `.env.local` is ignored by Git. Never use a service-role key here.
-6. Restart the local dev server. For Cloudflare Pages, add the same two public project variables in the Pages project's environment-variable settings and redeploy.
+6. Restart the local dev server. For Cloudflare Workers Builds, add the same two public project variables to the build environment and redeploy.
 
 The app stores Homepage, Services, Announcements, and About content in `public.site_content`. The `public.admin_users` table restricts publishing to explicitly approved Auth users.

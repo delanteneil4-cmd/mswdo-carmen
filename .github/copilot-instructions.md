@@ -5,7 +5,7 @@
   - Public no-login pages: Homepage, Services, Announcement, and About.
   - Admin-only login for managing content and publishing/deleting Services and Announcements.
   - External application link: https://carmencebumswdo.com
-  - Cloudflare Pages deployment target.
+  - Cloudflare Workers static assets deployment target.
 
 - [x] Scaffold the Project
   - React + TypeScript + Vite project created.
@@ -26,4 +26,4 @@
   - Development server started locally with npm.cmd run dev.
 
 - [x] Ensure Documentation is Complete
-  - README.md includes setup, demo credentials, build, and Cloudflare Pages deployment instructions.
+  - README.md includes setup, demo credentials, build, and Cloudflare Workers deployment instructions.
