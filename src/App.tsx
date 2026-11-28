@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useRef, useState } from 'react'
-import { CalendarDays, ChevronRight, Eye, EyeOff, HeartHandshake, ShieldCheck, X, Users, Clock3, ExternalLink, HandHeart } from 'lucide-react'
+import { CalendarDays, ChevronRight, Eye, EyeOff, HeartHandshake, ShieldCheck, X, Users, Clock3, ExternalLink, HandHeart, House, BriefcaseBusiness, Megaphone, Info, LockKeyhole, LogOut } from 'lucide-react'
 import { supabase, hasSupabase } from './supabase'
 
 type Page = 'home'|'services'|'announcements'|'about'
@@ -98,7 +98,13 @@ export default function App(){
       <nav aria-label="Main navigation">
         {(['home','services','announcements','about'] as Page[]).map(p=><button key={p} className={page===p?'active':''} onClick={()=>navigate(p)}>{p==='announcements'?'Announcement':p[0].toUpperCase()+p.slice(1)}</button>)}
       </nav>
-      {!admin&&<button className="admin-link" onClick={()=>setLoginOpen(true)}>Admin Login</button>}
+      <button
+        className="admin-link"
+        onClick={()=>setLoginOpen(true)}
+        aria-label="Open administrator login"
+      >
+        Admin
+      </button>
     </header>}
     <main>
       {page==='home'&&<Home store={store} navigate={navigate} openApplication={setApplication}/>} 
@@ -193,33 +199,34 @@ function Login({onClose,onSuccess}:{onClose:()=>void;onSuccess:()=>void}){
     setRecovering(false);setRecoveryStep('email');setError('Password updated. Please sign in.')
   }
 
-  return <div className="modal-backdrop"><div className="modal login-modal">
-    <button className="modal-close" onClick={onClose} aria-label="Close"><X/></button>
-    <div className="login-icon"><ShieldCheck/></div>
-    <h2>{recovering?'Recover Administrator Access':'Administrator Login'}</h2>
+  return <div className="modal-backdrop login-backdrop" role="presentation"><div className="modal login-modal" role="dialog" aria-modal="true" aria-labelledby="login-title">
+    <button type="button" className="modal-close" onClick={onClose} aria-label="Close"><X/></button>
+    <div className="login-icon"><ShieldCheck size={26}/></div>
+    <span className="login-kicker">MSWDO CARMEN · ADMINISTRATION</span>
+    <h2 id="login-title">{recovering?'Recover Administrator Access':'Welcome back'}</h2>
 
-    {!recovering&&<><p>Access the content management dashboard.</p><form onSubmit={submit}>
+    {!recovering&&<><p className="login-description">Sign in to manage services, announcements, and public information.</p><form onSubmit={submit}>
       <label>Username<input name="username" required autoComplete="username"/></label>
       <label>Password<div className="password-field"><input name="password" type={passwordVisible?'text':'password'} required autoComplete="current-password"/><button type="button" className="password-toggle" onClick={()=>setPasswordVisible(v=>!v)} aria-label={passwordVisible?'Hide password':'Show password'}>{passwordVisible?<EyeOff size={18}/>:<Eye size={18}/>}</button></div></label>
-      {error&&<small className={error.startsWith('Password updated')?'success':'error'}>{error}</small>}
+      {error&&<small role="status" className={error.startsWith('Password updated')?'success':'error'}>{error}</small>}
       <button className="primary full" type="submit">Sign in</button>
-    </form><button className="forgot-button" onClick={()=>{setRecovering(true);setError('')}}>Forgot password?</button></>}
+    </form><button type="button" className="forgot-button" onClick={()=>{setRecovering(true);setError('')}}>Forgot password?</button></>}
 
-    {recovering&&recoveryStep==='email'&&<><p>Enter the administrator recovery email.</p><form onSubmit={sendCode}>
+    {recovering&&recoveryStep==='email'&&<><p className="login-description">Enter the administrator recovery email to reset access.</p><form onSubmit={sendCode}>
       <label>Recovery email<input name="email" type="email" value={ADMIN_RECOVERY_EMAIL} required autoComplete="email" readOnly/></label>
-      {error&&<small className="error">{error}</small>}<button className="primary full" type="submit">Send recovery code</button>
-    </form><button className="forgot-button" onClick={()=>{setRecovering(false);setError('')}}>Back to login</button></>}
+      {error&&<small role="status" className="error">{error}</small>}<button className="primary full" type="submit">Send recovery code</button>
+    </form><button type="button" className="forgot-button" onClick={()=>{setRecovering(false);setError('')}}>Back to login</button></>}
 
-    {recovering&&recoveryStep==='code'&&<><p>For this demo, enter the recovery code shown below.</p><div className="recovery-code"><span>Demo recovery code</span><strong>{recoveryCode}</strong></div><form onSubmit={verifyCode}>
+    {recovering&&recoveryStep==='code'&&<><p className="login-description">Enter the six-digit code below to continue.</p><div className="recovery-code"><span>Demo recovery code</span><strong>{recoveryCode}</strong></div><form onSubmit={verifyCode}>
       <label>6-digit code<input value={enteredCode} onChange={e=>setEnteredCode(e.target.value.replace(/\D/g,'').slice(0,6))} inputMode="numeric" required/></label>
-      {error&&<small className="error">{error}</small>}<button className="primary full" type="submit">Verify code</button>
-    </form><button className="forgot-button" onClick={()=>setRecoveryStep('email')}>Use another email</button></>}
+      {error&&<small role="status" className="error">{error}</small>}<button className="primary full" type="submit">Verify code</button>
+    </form><button type="button" className="forgot-button" onClick={()=>setRecoveryStep('email')}>Use another email</button></>}
 
-    {recovering&&recoveryStep==='password'&&<><p>Create a new administrator password.</p><form onSubmit={resetPassword}>
+    {recovering&&recoveryStep==='password'&&<><p className="login-description">Create a new password with at least eight characters.</p><form onSubmit={resetPassword}>
       <label>New password<input name="password" type="password" minLength={8} required autoComplete="new-password"/></label>
       <label>Confirm password<input name="confirmation" type="password" minLength={8} required autoComplete="new-password"/></label>
-      {error&&<small className="error">{error}</small>}<button className="primary full" type="submit">Reset password</button>
-    </form><button className="forgot-button" onClick={()=>{setRecovering(false);setError('')}}>Cancel recovery</button></>}
+      {error&&<small role="status" className="error">{error}</small>}<button className="primary full" type="submit">Reset password</button>
+    </form><button type="button" className="forgot-button" onClick={()=>{setRecovering(false);setError('')}}>Cancel recovery</button></>}
   </div></div>
 }
 
@@ -232,20 +239,36 @@ function Admin({store,setStore,syncStatus,logout}:{store:Store;setStore:(s:Store
   return <>
     <section className="admin admin-shell">
       <aside className="admin-sidebar">
-        <div className="admin-brand"><div className="admin-brand-mark">M</div><div><strong>MSWDO</strong><span>Administration</span></div></div>
+        <div className="admin-brand"><div className="admin-brand-mark"><img src="/carmen-lgu-logo.png" alt=""/></div><div><strong>MSWDO</strong><span>Carmen, Cebu</span></div></div>
+        <span className="admin-nav-label">WORKSPACE</span>
         <nav className="admin-nav" aria-label="Admin navigation">
-          <button className={tab==='home'?'active':''} onClick={()=>setTab('home')}>Homepage</button>
-          <button className={tab==='services'?'active':''} onClick={()=>setTab('services')}>Services</button>
-          <button className={tab==='announcements'?'active':''} onClick={()=>setTab('announcements')}>Announcements</button>
-          <button className={tab==='about'?'active':''} onClick={()=>setTab('about')}>About</button>
-          <button className={tab==='security'?'active':''} onClick={()=>setTab('security')}>Security</button>
+          <button type="button" className={tab==='home'?'active':''} aria-current={tab==='home'?'page':undefined} onClick={()=>setTab('home')}><House size={18}/><span>Homepage</span></button>
+          <button type="button" className={tab==='services'?'active':''} aria-current={tab==='services'?'page':undefined} onClick={()=>setTab('services')}><BriefcaseBusiness size={18}/><span>Services</span></button>
+          <button type="button" className={tab==='announcements'?'active':''} aria-current={tab==='announcements'?'page':undefined} onClick={()=>setTab('announcements')}><Megaphone size={18}/><span>Announcement</span></button>
+          <button type="button" className={tab==='about'?'active':''} aria-current={tab==='about'?'page':undefined} onClick={()=>setTab('about')}><Info size={18}/><span>About</span></button>
+          <button type="button" className={tab==='security'?'active':''} aria-current={tab==='security'?'page':undefined} onClick={()=>setTab('security')}><LockKeyhole size={18}/><span>Security</span></button>
         </nav>
-        <button className="logout" onClick={logout}>Log out</button>
+        <div className="admin-sidebar-footer"><div className="admin-user"><span className="admin-user-avatar">A</span><span><strong>Administrator</strong><small>MSWDO Carmen</small></span></div><button type="button" className="logout" onClick={logout}><LogOut size={17}/><span>Log out</span></button></div>
       </aside>
       <div className="admin-content admin-main">
-        <div className="admin-workspace-heading"><div><span className="admin-kicker">MSWDO ACCOUNT MANAGEMENT</span><h1>{tab==='security'?'Account Security':`Manage ${tab==='announcements'?'Announcements':tab[0].toUpperCase()+tab.slice(1)}`}</h1><p>{tab==='home'?'Publish homepage content for public visitors.':tab==='services'?'Create, publish, and remove public services.':tab==='announcements'?'Create and manage public announcements.':tab==='about'?'Edit About MSWDO and Our Commitment.':'Change the administrator account password.'}</p></div><span className="sync-status">● {syncStatus}</span></div>
-        {tab==='home'&&<div className="form-grid"><label>Homepage headline<textarea value={store.hero} onChange={e=>update({hero:e.target.value})}/></label><label>Homepage introduction<textarea value={store.intro} onChange={e=>update({intro:e.target.value})}/></label></div>}
-        {tab==='about'&&<div className="about-editor"><section className="editor-card"><div className="editor-card-heading"><div><span>PAGE CONTENT</span><h2>About MSWDO</h2></div><span className="draft-badge">Live preview</span></div><label>About MSWDO<textarea value={store.about} onChange={e=>update({about:e.target.value})} placeholder="Describe the office, mission, and services..."/></label><label>Our Commitment<textarea value={store.commitment||''} onChange={e=>update({commitment:e.target.value})} placeholder="Describe the office commitment..."/></label><div className="editor-footer"><span>{store.about.length+String(store.commitment||'').length} characters</span><button type="button" className="primary" onClick={()=>window.location.hash='about'}>Preview Public Page</button></div></section><aside className="about-preview"><div className="preview-header"><ShieldCheck size={28}/><span>MSWDO Carmen</span></div><h3>About MSWDO</h3><p>{store.about||'Enter About MSWDO content to preview it here.'}</p><h3>Our Commitment</h3><p>{store.commitment||'Enter Our Commitment content to preview it here.'}</p></aside></div>}
+        <div className="admin-workspace-heading"><div><span className="admin-kicker">MSWDO CONTENT MANAGEMENT</span><h1>{tab==='security'?'Account Security':tab==='about'?'Edit About MSWDO':`Manage ${tab==='home'?'Homepage':tab==='announcements'?'Announcement':'Services'}`}</h1><p>{tab==='home'?'Keep the public homepage current and welcoming.':tab==='services'?'Create, publish, and remove public services.':tab==='announcements'?'Create and manage public announcements.':tab==='about'?'Update the public About page and see your changes in the preview.':'Manage your administrator account password.'}</p></div><span className="sync-status">{syncStatus}</span></div>
+        {tab==='home'&&<div className="form-grid"><label>Homepage headline<span>Choose the main message visitors see first.</span><textarea value={store.hero} onChange={e=>update({hero:e.target.value})}/></label><label>Homepage introduction<span>Give visitors a brief introduction to the office.</span><textarea value={store.intro} onChange={e=>update({intro:e.target.value})}/></label></div>}
+        {tab==='about'&&<div className="about-editor">
+          <section className="editor-card" aria-labelledby="about-editor-title">
+            <div className="editor-card-heading"><div><span>PUBLIC PAGE CONTENT</span><h2 id="about-editor-title">About MSWDO</h2></div><span className="draft-badge"><span/>Live preview</span></div>
+            <p className="about-editor-intro">Edit the information visitors see on the About page. Your preview updates as you type.</p>
+            <label className="about-content-field"><span className="about-field-heading"><span>About the office</span><small>{store.about.length} characters</small></span><textarea value={store.about} onChange={e=>update({about:e.target.value})} placeholder="Describe the office, its mission, and the services it provides..."/></label>
+            <label className="about-content-field"><span className="about-field-heading"><span>Our commitment</span><small>{String(store.commitment||'').length} characters</small></span><textarea value={store.commitment||''} onChange={e=>update({commitment:e.target.value})} placeholder="Share the values and commitments that guide your work..."/></label>
+            <div className="editor-footer"><span><Eye size={16}/> Preview reflects your latest edits</span><button type="button" className="primary" onClick={()=>window.location.hash='about'}><ExternalLink size={16}/>Preview public page</button></div>
+          </section>
+          <aside className="about-preview" aria-labelledby="about-preview-title">
+            <div className="preview-header"><span className="about-preview-icon"><ShieldCheck size={20}/></span><div><small>PUBLIC PAGE PREVIEW</small><strong id="about-preview-title">MSWDO Carmen</strong></div><span className="about-preview-live">Live</span></div>
+            <section className="about-preview-section"><span className="about-preview-label">WHO WE ARE</span><h3>About MSWDO</h3><p>{store.about||'Your About MSWDO description will appear here as you type.'}</p></section>
+            <div className="about-preview-divider"/>
+            <section className="about-preview-section"><span className="about-preview-label">OUR VALUES</span><h3>Our Commitment</h3><p>{store.commitment||'Your commitment statement will appear here as you type.'}</p></section>
+            <div className="about-preview-footer"><Eye size={15}/><span>Updates instantly while you edit</span></div>
+          </aside>
+        </div>}
         {(tab==='services'||tab==='announcements')&&<>
           <button className="primary" onClick={()=>setCreateKind(tab)}>+ Create {tab==='services'?'Service':'Announcement'}</button>
           <div className="admin-list">{store[tab].map(i=><article key={i.id}><div><h3>{i.title}</h3><p>{i.summary}</p><span className="sector">{i.sector}</span></div><button onClick={()=>remove(tab,i.id)} className="delete">Delete</button></article>)}</div>
