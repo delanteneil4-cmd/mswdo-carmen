@@ -127,7 +127,7 @@ function Home({store,navigate,openApplication}:{store:Store;navigate:(p:Page)=>v
       <article><div className="stat-icon"><HandHeart size={20}/></div><div className="stat-copy"><strong>100%</strong><span>Community Focused</span></div></article>
     </section>
     <section className="section"><div className="section-head"><div><span>WHAT WE OFFER</span><h2>Services for Every Sector</h2></div><button className="text-button" onClick={()=>navigate('services')}>View all services →</button></div><div className="cards">{store.services.slice(0,3).map(s=><article className="card" key={s.id}><div className="card-icon"><HeartHandshake/></div><span className="sector">{s.sector}</span><h3>{s.title}</h3><p>{s.summary}</p><button onClick={()=>openApplication(s)}>Apply / Inquire <ChevronRight size={16}/></button></article>)}</div></section>
-    <section className="notice-band"><div><CalendarDays/><div><span>LATEST UPDATE</span><h3>{store.announcements[0]?.title||'No new announcements'}</h3></div></div><button className="secondary light" onClick={()=>navigate('announcements')}>View Announcement</button></section>
+    <section className="notice-band"><div><CalendarDays/><div><span>LATEST UPDATE</span><h3>{store.announcements[0]?.title||'No new announcements'}</h3></div></div><button className="secondary light" onClick={()=>navigate('announcements')} aria-label="View all announcements">View Announcement <ChevronRight size={18}/></button></section>
   </>
 }
 
