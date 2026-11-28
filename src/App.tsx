@@ -86,6 +86,10 @@ export default function App(){
     if(cover)document.documentElement.style.setProperty('--cover-photo',`url(${cover})`)
   },[])
 
+  useEffect(()=>{
+    if((page as string)==='admin'&&!admin){navigate('home')}
+  },[page,admin])
+
   return <div className="app">
     {!(admin && (page as string)==='admin')&&<header>
       <button className="brand" onClick={()=>navigate('home')} aria-label="Go to homepage">
@@ -276,11 +280,13 @@ function ProfilePassword(){
     const f=new FormData(form)
     const password=String(f.get('password')||'')
     const confirm=String(f.get('confirm')||'')
+    const current=String(f.get('current')||'')
+    const account=JSON.parse(localStorage.getItem('mswdo-admin-account')||'{"username":"admin","password":"admin123","email":"'+ADMIN_RECOVERY_EMAIL+'"}')
+    if(current!==account.password){setMessage('Current password is incorrect.');return}
     if(password.length<8){setMessage('Password must be at least 8 characters.');return}
     if(password!==confirm){setMessage('Passwords do not match.');return}
-    const account=JSON.parse(localStorage.getItem('mswdo-admin-account')||'{"username":"admin","email":"'+ADMIN_RECOVERY_EMAIL+'"}')
     localStorage.setItem('mswdo-admin-account',JSON.stringify({...account,password}))
     form.reset();setMessage('Password updated successfully.')
   }
-  return <form className="password-update-form" onSubmit={submit}><label>New password<div className="password-field"><input name="password" type={visible?'text':'password'} minLength={8} required/><button type="button" className="password-toggle" onClick={()=>setVisible(v=>!v)} aria-label={visible?'Hide password':'Show password'}>{visible?<EyeOff size={18}/>:<Eye size={18}/>}</button></div></label><label>Confirm password<div className="password-field"><input name="confirm" type={visible?'text':'password'} minLength={8} required/><button type="button" className="password-toggle" onClick={()=>setVisible(v=>!v)} aria-label={visible?'Hide password':'Show password'}>{visible?<EyeOff size={18}/>:<Eye size={18}/>}</button></div></label>{message&&<small className={message.includes('successfully')?'success':'error'}>{message}</small>}<button className="primary" type="submit">Update Password</button></form>
+  return <form className="password-update-form" onSubmit={submit}><label>Current password<input name="current" type="password" required autoComplete="current-password"/></label><label>New password<div className="password-field"><input name="password" type={visible?'text':'password'} minLength={8} required/><button type="button" className="password-toggle" onClick={()=>setVisible(v=>!v)} aria-label={visible?'Hide password':'Show password'}>{visible?<EyeOff size={18}/>:<Eye size={18}/>}</button></div></label><label>Confirm password<div className="password-field"><input name="confirm" type={visible?'text':'password'} minLength={8} required/><button type="button" className="password-toggle" onClick={()=>setVisible(v=>!v)} aria-label={visible?'Hide password':'Show password'}>{visible?<EyeOff size={18}/>:<Eye size={18}/>}</button></div></label>{message&&<small className={message.includes('successfully')?'success':'error'}>{message}</small>}<button className="primary" type="submit">Update Password</button></form>
 }
