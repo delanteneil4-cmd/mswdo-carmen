@@ -54,21 +54,17 @@ For SPA route refreshes, add a Cloudflare Pages `_redirects` rule:
 
 This starter stores demo content and session state in browser storage. It is suitable for a UI prototype, not as a shared database-backed system. Before public use, replace browser storage and demo authentication with Cloudflare D1/KV plus secure server-side authentication and Cloudflare Pages Functions or Workers.
 
-## Dynamic content with Cloudflare D1
+## Supabase setup
 
-1. Create a D1 database:
-   ```powershell
-   npx.cmd wrangler d1 create mswdo-carmen
+1. Create a Supabase project.
+2. Open the SQL Editor and run `supabase-schema.sql`.
+3. Create `.env.local` from `.env.example`:
+   ```text
+   VITE_SUPABASE_URL=https://YOUR_PROJECT_ID.supabase.co
+   VITE_SUPABASE_ANON_KEY=YOUR_ANON_KEY
    ```
-2. Add the returned binding to `wrangler.toml`:
-   ```toml
-   [[d1_databases]]
-   binding = "DB"
-   database_name = "mswdo-carmen"
-   database_id = "YOUR_DATABASE_ID"
-   ```
-3. Apply the schema:
-   ```powershell
-   npx.cmd wrangler d1 execute mswdo-carmen --file=schema.sql --remote
-   ```
-4. Redeploy through Cloudflare Pages. The admin dashboard will save content to `/api/content`; public pages load the same stored content.
+4. In Supabase Authentication, create the administrator account.
+5. Add the same environment variables to Vercel under Project Settings → Environment Variables.
+6. Redeploy the project.
+
+The system uses the `site_content` table to share Homepage, Services, Announcements, and About updates across all devices.

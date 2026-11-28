@@ -1,5 +1,6 @@
 import { FormEvent, useEffect, useRef, useState } from 'react'
 import { CalendarDays, ChevronRight, Eye, EyeOff, HeartHandshake, ShieldCheck, X, Users, Clock3, ExternalLink, HandHeart } from 'lucide-react'
+import { supabase, hasSupabase } from './supabase'
 
 type Page = 'home'|'services'|'announcements'|'about'
 type Sector = 'Youth'|'Women'|'Senior Citizens'|'Persons with Disability'|'Solo Parent'|'ERPat'|'Family & Community'
@@ -55,15 +56,15 @@ export default function App(){
 
   useEffect(()=>{
     let active=true
-    fetch('/api/content',{cache:'no-store'})
-      .then(r=>r.ok?r.json():null)
-      .then(data=>{
-        if(!active)return
-        if(data&&(data.hero||data.services||data.announcements||data.about)){setStore({...initialStore,...data});setSyncStatus('Published')}
-        else setSyncStatus('Offline')
-        remoteLoaded.current=true
-      })
-      .catch(()=>{if(active){setSyncStatus('Offline');remoteLoaded.current=true}})
+    const load=async()=>{
+      if(!hasSupabase||!supabase){setSyncStatus('Offline');remoteLoaded.current=true;return}
+      const {data,error}=await supabase.from('site_content').select('data').eq('id','main').maybeSingle()
+      if(!active)return
+      if(!error&&data?.data&&typeof data.data==='object'){setStore({...initialStore,...data.data as Partial<Store>});setSyncStatus('Published')}
+      else setSyncStatus('Offline')
+      remoteLoaded.current=true
+    }
+    load()
     return()=>{active=false}
   },[])
 
@@ -72,10 +73,9 @@ export default function App(){
     localStorage.setItem('mswdo-store',JSON.stringify(store))
     const timer=window.setTimeout(async()=>{
       setSyncStatus('Syncing')
-      try{
-        const response=await fetch('/api/content',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify(store)})
-        setSyncStatus(response.ok?'Published':'Offline')
-      }catch{setSyncStatus('Offline')}
+      if(!hasSupabase||!supabase){setSyncStatus('Offline');return}
+      const {error}=await supabase.from('site_content').upsert({id:'main',data:store,updated_at:new Date().toISOString()},{onConflict:'id'})
+      setSyncStatus(error?'Offline':'Published')
     },700)
     return()=>window.clearTimeout(timer)
   },[store])
