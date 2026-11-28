@@ -147,8 +147,9 @@ function Login({onClose,onSuccess}:{onClose:()=>void;onSuccess:()=>void}){
   const submit=(e:FormEvent)=>{
     e.preventDefault()
     const f=new FormData(e.target as HTMLFormElement)
-    const account=JSON.parse(localStorage.getItem('mswdo-admin-account')||'{"username":"admin","password":"admin123","email":"'+ADMIN_RECOVERY_EMAIL+'"}')
-    if(f.get('username')===account.username&&f.get('password')===account.password)onSuccess()
+    let account={username:'admin',password:'admin123',email:ADMIN_RECOVERY_EMAIL}
+    try{account={...account,...JSON.parse(localStorage.getItem('mswdo-admin-account')||'{}')}}catch{}
+    if(f.get('username')===account.username&&f.get('password')===account.password){onSuccess()}
     else setError('Invalid administrator credentials.')
   }
 
