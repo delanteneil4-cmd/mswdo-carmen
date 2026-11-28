@@ -120,6 +120,7 @@ function Home({store,navigate,openApplication}:{store:Store;navigate:(p:Page)=>v
   return <>
     <section className="hero"><div><span className="eyebrow">Municipal Social Welfare & Development Office</span><h1>{store.hero}</h1><p>{store.intro}</p><div className="hero-actions"><button className="primary" onClick={()=>navigate('services')}>Explore Services <ChevronRight size={18}/></button><button className="secondary" onClick={()=>navigate('announcements')}>View Updates</button></div></div></section>
     <section className="quick-stats" aria-label="MSWDO highlights">
+      <div className="quick-stats-heading"><span>OFFICE HIGHLIGHTS</span><h2>MSWDO at a Glance</h2></div>
       <article><div className="stat-icon"><Users size={20}/></div><div className="stat-copy"><strong>4+</strong><span>Priority Sectors</span></div></article>
       <article><div className="stat-icon"><Clock3 size={20}/></div><div className="stat-copy"><strong>24/7</strong><span>Public Information Access</span></div></article>
       <article><div className="stat-icon"><ExternalLink size={20}/></div><div className="stat-copy"><strong>1</strong><span>Trusted Application Portal</span></div></article>
