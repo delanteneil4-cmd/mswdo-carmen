@@ -53,7 +53,7 @@ Public pages read content from Supabase. Admin publishing requires a valid Supab
 3. Add that user's Auth ID to the admin allowlist. Replace the email in this query with the administrator's email, then run it in the SQL Editor:
    ```sql
    insert into public.admin_users (user_id)
-   select id from auth.users where email = 'admin@example.com'
+   select id from auth.users where email = 'mswdo.carmencebu5@gmail.com'
    on conflict (user_id) do nothing;
    ```
 4. In **Authentication → URL Configuration**, set the production Site URL and allow the local Vite URL and deployed site URL as redirect URLs for password recovery.
