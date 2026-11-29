@@ -57,12 +57,12 @@ Public pages read content from Supabase. Admin publishing requires a valid Supab
    on conflict (user_id) do nothing;
    ```
 4. In **Authentication → URL Configuration**, set the production Site URL and allow the local Vite URL and deployed site URL as redirect URLs for password recovery.
-5. Create `.env.local` from `.env.example` with the project URL and public anon/publishable key from **Project Settings → API**:
+5. For local development, create `.env.local` from `.env.example` with the project URL and public anon/publishable key from **Project Settings → API**:
    ```text
    VITE_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
    VITE_SUPABASE_ANON_KEY=YOUR_PUBLIC_ANON_OR_PUBLISHABLE_KEY
    ```
-   `.env.local` is ignored by Git. Never use a service-role key here.
-6. Restart the local dev server. For Cloudflare Workers Builds, add the same two public project variables to the build environment and redeploy.
+   `.env.local` is ignored by Git. Production builds use the public project values in `.env.production`; only use the anon/publishable key, never a service-role key.
+6. Restart the local dev server. For another Supabase project, update `.env.production` or set the two public project variables in the Cloudflare build environment, then redeploy.
 
 The app stores Homepage, Services, Announcements, and About content in `public.site_content`. The `public.admin_users` table restricts publishing to explicitly approved Auth users.
